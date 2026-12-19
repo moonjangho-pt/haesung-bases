@@ -346,6 +346,13 @@ body {
   <section class="card">
     <div class="map-box">
       <div id="map"></div>
+      <div id="addBanner" class="no-print" style="display:none;position:absolute;left:10px;right:10px;bottom:10px;z-index:25;background:rgba(17,24,39,0.92);color:#fff;padding:10px 12px;border-radius:12px;font-size:13px;align-items:center;justify-content:space-between;gap:8px;">
+        <span id="addBannerText">지도를 탭해서 위치를 찍으세요</span>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button class="mini-btn" id="useCenterBtn" style="background:#2563eb;border-color:#2563eb;color:#fff;">현재 중심에 추가</button>
+          <button class="mini-btn" id="cancelAddBtn">취소</button>
+        </div>
+      </div>
     </div>
     <div class="map-tools no-print">
       <button class="chip" id="fitAllBtn">🗺️ 전체 거점 보기</button>
@@ -396,6 +403,10 @@ body {
   <div class="modal">
     <h2 id="modalTitle">거점 추가</h2>
     <div>
+      <label class="field-label">순서 번호 (1 ~ N, 바꾸면 그 자리로 이동)</label>
+      <input class="input" id="mOrder" type="number" min="1" step="1">
+    </div>
+    <div>
       <label class="field-label">거점명 *</label>
       <input class="input" id="mName" placeholder="예: 팽성보건지소 앞">
     </div>
@@ -416,6 +427,10 @@ body {
         <label class="field-label">경도 (lon)</label>
         <input class="input" id="mLon" type="number" step="any">
       </div>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <button type="button" class="mini-btn" id="mUseGpsBtn" style="flex:1;">📡 현재 내 위치로</button>
+      <button type="button" class="mini-btn" id="mPickMapBtn" style="flex:1;">🗺️ 지도에서 다시 찍기</button>
     </div>
     <div style="display:flex;gap:8px;margin-top:4px;">
       <button class="btn danger" id="mDeleteBtn" style="display:none;">삭제</button>
@@ -558,6 +573,7 @@ function renderList() {
         </div>
       </div>
       <div class="base-actions">
+        ${sortMode === "num" ? `<button class="mini-btn" onclick="moveBase('${b.id}', -1)" title="위로">▲</button><button class="mini-btn" onclick="moveBase('${b.id}', 1)" title="아래로">▼</button>` : ""}
         <button class="mini-btn ${b.done ? 'done-on' : ''}" onclick="toggleDone('${b.id}')">${b.done ? '✓ 완료' : '미수거'}</button>
         <a class="mini-btn" href="${kakaoNav}" target="_blank" rel="noopener">길찾기</a>
         <button class="mini-btn" onclick="openEditModal('${b.id}')">수정</button>
@@ -628,9 +644,24 @@ function lookupAddress(lat, lon, cb) {
   });
 }
 
+let repickTargetId = null;
+
+window.moveBase = function(id, dir) {
+  const idx = bases.findIndex(x => x.id === id);
+  if (idx < 0) return;
+  const next = idx + dir;
+  if (next < 0 || next >= bases.length) return;
+  const [item] = bases.splice(idx, 1);
+  bases.splice(next, 0, item);
+  selectedId = id;
+  saveBases();
+  renderAll();
+};
+
 function openModal(mode, data) {
   editingId = mode === "edit" ? data.id : null;
   document.getElementById("modalTitle").textContent = mode === "edit" ? `거점 수정 (#${data.num})` : "새 거점 추가";
+  document.getElementById("mOrder").value = mode === "edit" ? data.num : (bases.length + 1);
   document.getElementById("mName").value = data.name || "";
   document.getElementById("mAddr").value = data.addr || "";
   document.getElementById("mMemo").value = data.memo || "";
@@ -663,12 +694,23 @@ document.getElementById("mSaveBtn").onclick = () => {
   const lon = parseFloat(document.getElementById("mLon").value);
   if (isNaN(lat) || isNaN(lon)) { alert("좌표를 확인해 주세요."); return; }
 
+  const targetOrderRaw = parseInt(document.getElementById("mOrder").value, 10);
   if (editingId) {
-    const b = bases.find(x => x.id === editingId);
-    if (b) { b.name = name; b.addr = addr; b.memo = memo; b.lat = lat; b.lon = lon; }
+    const idx = bases.findIndex(x => x.id === editingId);
+    if (idx >= 0) {
+      const b = bases[idx];
+      b.name = name; b.addr = addr; b.memo = memo; b.lat = lat; b.lon = lon;
+      if (!isNaN(targetOrderRaw)) {
+        const clamped = Math.max(0, Math.min(bases.length - 1, targetOrderRaw - 1));
+        bases.splice(idx, 1);
+        bases.splice(clamped, 0, b);
+      }
+    }
   } else {
     const id = "custom-" + Date.now();
-    bases.push({ id, num: bases.length + 1, name, addr, memo, lat, lon, done: false });
+    const newItem = { id, num: bases.length + 1, name, addr, memo, lat, lon, done: false };
+    const clamped = isNaN(targetOrderRaw) ? bases.length : Math.max(0, Math.min(bases.length, targetOrderRaw - 1));
+    bases.splice(clamped, 0, newItem);
     selectedId = id;
   }
   saveBases();
@@ -686,23 +728,78 @@ document.getElementById("mDeleteBtn").onclick = () => {
   renderAll();
 };
 
+function setAddBanner(on, text) {
+  addPinMode = on;
+  document.getElementById("pickHint").style.display = on ? "inline" : "none";
+  document.getElementById("addBanner").style.display = on ? "flex" : "none";
+  if (text) document.getElementById("addBannerText").textContent = text;
+  document.getElementById("addBtn").textContent = on ? "지도에서 위치 탭" : "+ 거점 추가";
+}
+
 document.getElementById("addBtn").onclick = () => {
-  addPinMode = !addPinMode;
-  document.getElementById("pickHint").style.display = addPinMode ? "inline" : "none";
-  document.getElementById("addBtn").textContent = addPinMode ? "지도에서 위치 탭" : "+ 거점 추가";
-  if (addPinMode) {
-    const c = map.getCenter();
-    // Also let user know they can tap anywhere on the map
+  repickTargetId = null;
+  setAddBanner(!addPinMode, "지도를 탭해서 새 거점 위치를 찍으세요");
+};
+
+document.getElementById("cancelAddBtn").onclick = () => {
+  repickTargetId = null;
+  setAddBanner(false);
+};
+
+document.getElementById("useCenterBtn").onclick = () => {
+  const ll = map.getCenter();
+  const lat = Number(ll.getLat().toFixed(7));
+  const lon = Number(ll.getLng().toFixed(7));
+  if (repickTargetId) {
+    const b = bases.find(x => x.id === repickTargetId);
+    repickTargetId = null;
+    setAddBanner(false);
+    if (b) {
+      b.lat = lat; b.lon = lon; b.addr = "";
+      openModal("edit", b);
+    }
+  } else {
+    setAddBanner(false);
+    openModal("add", { lat, lon });
   }
+};
+
+document.getElementById("mUseGpsBtn").onclick = () => {
+  if (!navigator.geolocation) { alert("위치 기능을 지원하지 않아요."); return; }
+  navigator.geolocation.getCurrentPosition(pos => {
+    const lat = Number(pos.coords.latitude.toFixed(7));
+    const lon = Number(pos.coords.longitude.toFixed(7));
+    document.getElementById("mLat").value = lat;
+    document.getElementById("mLon").value = lon;
+    lookupAddress(lat, lon, addr => {
+      if (addr) document.getElementById("mAddr").value = addr;
+    });
+  }, () => alert("위치 권한을 허용해 주세요."));
+};
+
+document.getElementById("mPickMapBtn").onclick = () => {
+  repickTargetId = editingId;
+  document.getElementById("modalBackdrop").classList.remove("open");
+  setAddBanner(true, "지도를 탭해서 수정할 위치를 다시 찍으세요");
 };
 
 kakao.maps.event.addListener(map, "click", (mouseEvent) => {
   if (!addPinMode) return;
-  addPinMode = false;
-  document.getElementById("pickHint").style.display = "none";
-  document.getElementById("addBtn").textContent = "+ 거점 추가";
   const ll = mouseEvent.latLng;
-  openModal("add", { lat: Number(ll.getLat().toFixed(7)), lon: Number(ll.getLng().toFixed(7)) });
+  const lat = Number(ll.getLat().toFixed(7));
+  const lon = Number(ll.getLng().toFixed(7));
+  if (repickTargetId) {
+    const b = bases.find(x => x.id === repickTargetId);
+    repickTargetId = null;
+    setAddBanner(false);
+    if (b) {
+      b.lat = lat; b.lon = lon; b.addr = "";
+      openModal("edit", b);
+    }
+  } else {
+    setAddBanner(false);
+    openModal("add", { lat, lon });
+  }
 });
 
 document.getElementById("fitAllBtn").onclick = fitAllBounds;
