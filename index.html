@@ -1193,8 +1193,8 @@ async function restoreBase(id) {
     if (error) throw error;
     const { deleted_at, ...rest } = t;
     trashedBases = trashedBases.filter(x => String(x.id) !== sid);
-    bases.push({ ...rest, zone: rest.zone || "팽성B-1", vehicle: rest.vehicle || "" });
-    bases.sort((a, b) => (Number(a.num) || 0) - (Number(b.num) || 0));
+    const pos = Math.max(0, Math.min(bases.length, (Number(rest.num) || bases.length + 1) - 1));
+    bases.splice(pos, 0, { ...rest, zone: rest.zone || "팽성B-1", vehicle: rest.vehicle || "" });
     saveBases();
     renderAll();
     if (isDbModalOpen()) { renderDbTable(); dbSetStatus("복구됨 ✓ " + stampNow()); }
