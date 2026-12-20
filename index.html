@@ -281,6 +281,47 @@ body {
 .modal h2 { margin: 0; font-size: 17px; }
 .field-label { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; display: block; }
 
+/* 🗄️ DB 관리 표 화면 */
+.db-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  z-index: 80;
+  display: none;
+  overflow-y: auto;
+}
+.db-backdrop.open { display: block; }
+.db-panel {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 14px 14px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 100%;
+}
+.db-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.db-head h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.db-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.db-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.db-status { font-size: 12px; font-weight: 700; color: var(--green); margin-left: auto; }
+.db-table-wrap { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: auto; max-height: calc(100vh - 170px); }
+.db-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 880px; }
+.db-table th {
+  position: sticky; top: 0; z-index: 1; background: #f1f5f9; color: #334155;
+  text-align: left; padding: 8px 6px; font-weight: 800; white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+.db-table td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
+.db-input {
+  width: 100%; border: 1px solid var(--line); border-radius: 7px;
+  padding: 6px 7px; font-size: 12px; background: #fff; outline: none;
+}
+.db-input:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15); }
+.db-input.num { width: 48px; text-align: center; }
+.db-select { border: 1px solid var(--line); border-radius: 7px; padding: 6px; font-size: 12px; background: #fff; }
+.db-coord { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
 /* Print view */
 .print-only { display: none; }
 .print-table {
@@ -349,6 +390,7 @@ body {
   </div>
   <div class="top-actions">
     <button class="btn primary" id="addBtn">+ 거점 추가</button>
+    <button class="btn" id="dbManageBtn">🗄️ DB 관리</button>
     <button class="btn" id="printBtn">🖨️ 전체 프린트</button>
   </div>
 </header>
@@ -455,6 +497,41 @@ body {
   </div>
 </div>
 
+<div class="db-backdrop no-print" id="dbBackdrop">
+  <div class="db-panel">
+    <div class="db-head">
+      <div>
+        <h2>🗄️ DB 관리 · 거점지 DB (팽성B-1)</h2>
+        <div class="db-sub" id="dbSub">표에서 순번·거점명·주소·메모·수거상태를 바로 고치면 공용 DB에 자동 저장됩니다</div>
+      </div>
+      <button class="btn" id="dbCloseBtn">✕ 닫기</button>
+    </div>
+    <div class="db-tools">
+      <button class="btn primary" id="dbAddRowBtn">＋ 새 거점 행 추가</button>
+      <button class="btn" id="dbSaveAllBtn">💾 지금 저장</button>
+      <button class="btn" id="dbExportCsvBtn">⬇ CSV 내보내기 (엑셀)</button>
+      <label class="btn" style="position:relative;overflow:hidden;cursor:pointer;">⬆ CSV 불러오기<input type="file" id="dbImportCsvInput" accept=".csv,text/csv" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;"></label>
+      <span class="db-status" id="dbStatus"></span>
+    </div>
+    <div class="db-table-wrap">
+      <table class="db-table" id="dbTable">
+        <thead>
+          <tr>
+            <th style="width:56px;">순번</th>
+            <th style="width:170px;">거점명</th>
+            <th>주소</th>
+            <th style="width:170px;">메모</th>
+            <th style="width:104px;">수거상태</th>
+            <th style="width:150px;">좌표(위도, 경도)</th>
+            <th style="width:62px;">관리</th>
+          </tr>
+        </thead>
+        <tbody id="dbTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
 <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=1183177d3ba7dfb265ce5241f316ae70&libraries=services"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -463,6 +540,7 @@ const SB_KEY = "sb_publishable_khSSxhOQ3HsBpVgiQHZBDw_Q86xmrr0";
 const sb = window.supabase.createClient(SB_URL, SB_KEY);
 let dbReady = false;
 let syncing = false;
+let syncAgain = false;
 let pendingDeleteIds = [];
 const DEFAULT_BASES = [{"id": "1038974055", "num": 1, "name": "팽성보건지소", "addr": "경기도 평택시 팽성읍 팽성남산4길 6", "memo": "", "lat": 36.9579351, "lon": 127.0600939, "done": false}, {"id": "1038975165", "num": 2, "name": "돈갓돈가스", "addr": "경기 평택시 팽성읍 송화리 791", "memo": "", "lat": 36.9601132, "lon": 127.0580205, "done": false}, {"id": "1038979304", "num": 3, "name": "그린스타빌", "addr": "경기 평택시 팽성읍 송화리 96-1", "memo": "", "lat": 36.9607198, "lon": 127.0558157, "done": false}, {"id": "1038979534", "num": 4, "name": "아름헤어", "addr": "경기 평택시 팽성읍 송화리 73-2", "memo": "", "lat": 36.9597904, "lon": 127.0545394, "done": false}, {"id": "1038980137", "num": 5, "name": "안정공원옆거점", "addr": "경기도 평택시 팽성읍 안정순환로267번길 42", "memo": "", "lat": 36.959395, "lon": 127.052253, "done": false}, {"id": "1038980760", "num": 6, "name": "서경아파트", "addr": "경기도 평택시 팽성읍 안정로58번길 36", "memo": "", "lat": 36.9608947, "lon": 127.0516028, "done": false}, {"id": "1038981352", "num": 7, "name": "신경파크", "addr": "경기도 평택시 팽성읍 안정로58번길 40", "memo": "", "lat": 36.9611146, "lon": 127.0516029, "done": false}, {"id": "1038982367", "num": 8, "name": "유엔빌라", "addr": "경기 평택시 팽성읍 송화리 36-14", "memo": "", "lat": 36.9609777, "lon": 127.0512615, "done": false}, {"id": "1038983412", "num": 9, "name": "유신빌라앞거점", "addr": "경기도 평택시 팽성읍 안정순환로263번길 68", "memo": "", "lat": 36.9627327, "lon": 127.0521071, "done": false}, {"id": "1038984248", "num": 10, "name": "그린타운앞거점", "addr": "경기 평택시 팽성읍 송화리 24-106", "memo": "", "lat": 36.963154, "lon": 127.0530641, "done": false}, {"id": "1038985085", "num": 11, "name": "영동아파트", "addr": "경기도 평택시 팽성읍 동서촌로 10", "memo": "", "lat": 36.9631897, "lon": 127.0536929, "done": false}, {"id": "1038986376", "num": 12, "name": "연탄집건너거점", "addr": "경기 평택시 팽성읍 안정리 26-9", "memo": "연탄집앞거점", "lat": 36.9616126, "lon": 127.0501255, "done": false}, {"id": "1038988061", "num": 13, "name": "육미제당앞거점", "addr": "경기 평택시 팽성읍 안정리 153-2", "memo": "", "lat": 36.9600852, "lon": 127.048027, "done": false}, {"id": "1038988676", "num": 14, "name": "하워드호텔 지나서거점", "addr": "경기 평택시 팽성읍 안정리 153-2", "memo": "", "lat": 36.9591378, "lon": 127.0467778, "done": false}, {"id": "1038990703", "num": 15, "name": "송화주공옆거점", "addr": "경기 평택시 팽성읍 안정리 192-41", "memo": "", "lat": 36.9578254, "lon": 127.0477606, "done": false}, {"id": "1038991315", "num": 16, "name": "송화주공뒤거점", "addr": "경기 평택시 팽성읍 안정리 200-6", "memo": "", "lat": 36.9570932, "lon": 127.0489683, "done": false}, {"id": "1038992414", "num": 17, "name": "대성주택거점", "addr": "경기 평택시 팽성읍 송화리 50-77", "memo": "", "lat": 36.9585413, "lon": 127.0509769, "done": false}, {"id": "1038992643", "num": 18, "name": "송화빌라거점", "addr": "경기 평택시 팽성읍 송화리 49-1", "memo": "", "lat": 36.9587647, "lon": 127.0512151, "done": false}, {"id": "1038994558", "num": 19, "name": "송화떡집중간거점", "addr": "경기 평택시 팽성읍 송화리 138-8", "memo": "", "lat": 36.9574635, "lon": 127.0512142, "done": false}, {"id": "1038995212", "num": 20, "name": "송화떡집전우측거점", "addr": "경기 평택시 팽성읍 송화리 146-24", "memo": "", "lat": 36.9562532, "lon": 127.0494304, "done": false}, {"id": "1038995848", "num": 21, "name": "송화떡집대로우회전거점", "addr": "경기 평택시 팽성읍 안정리 131-4", "memo": "", "lat": 36.9556302, "lon": 127.0482129, "done": false}, {"id": "1038997571", "num": 22, "name": "공영주차장옆거점", "addr": "경기 평택시 팽성읍 안정리 131-4", "memo": "", "lat": 36.9568925, "lon": 127.046233, "done": false}, {"id": "1038997803", "num": 23, "name": "주공입구거점", "addr": "경기 평택시 팽성읍 안정리 213", "memo": "", "lat": 36.9572562, "lon": 127.0469473, "done": false}, {"id": "1038999009", "num": 24, "name": "두레식당전클린존", "addr": "경기 평택시 팽성읍 송화리 156-7", "memo": "", "lat": 36.9546276, "lon": 127.0495416, "done": false}, {"id": "1039000657", "num": 25, "name": "월드빌앞 거점", "addr": "경기 평택시 팽성읍 송화리 151-13", "memo": "", "lat": 36.954757, "lon": 127.0504803, "done": false}, {"id": "1039001553", "num": 26, "name": "대동자동차지나거점", "addr": "경기 평택시 팽성읍 송화리 220-12", "memo": "", "lat": 36.9528856, "lon": 127.0521498, "done": false}, {"id": "1039002967", "num": 27, "name": "화이트캐슬(2)", "addr": "경기 평택시 팽성읍 송화리 237-6", "memo": "", "lat": 36.9514582, "lon": 127.0523868, "done": false}, {"id": "1039003533", "num": 28, "name": "화이트캐슬앞정류장", "addr": "경기 평택시 팽성읍 남산리 282-4", "memo": "", "lat": 36.951613, "lon": 127.0527821, "done": false}, {"id": "1039004104", "num": 29, "name": "캐슬뷔페확인", "addr": "경기도 평택시 팽성읍 팽성남산5길 3", "memo": "", "lat": 36.9505208, "lon": 127.0528487, "done": false}, {"id": "1039004919", "num": 30, "name": "이글빌앞거점", "addr": "경기 평택시 팽성읍 송화리 231-8", "memo": "", "lat": 36.9508178, "lon": 127.0494628, "done": false}, {"id": "1039006940", "num": 31, "name": "웨스턴빌", "addr": "경기 평택시 팽성읍 송화리 227-6", "memo": "", "lat": 36.9517189, "lon": 127.0495218, "done": false}, {"id": "1039007046", "num": 32, "name": "바니빌리지", "addr": "경기 평택시 팽성읍 송화리 223-1", "memo": "", "lat": 36.952245, "lon": 127.0497601, "done": false}, {"id": "1039007854", "num": 33, "name": "해오름빌앞", "addr": "경기 평택시 팽성읍 송화리 210-15", "memo": "", "lat": 36.9513877, "lon": 127.0485515, "done": false}, {"id": "1039008773", "num": 34, "name": "성영포유거점", "addr": "경기 평택시 팽성읍 송화리 193-2", "memo": "", "lat": 36.9523826, "lon": 127.0481704, "done": false}, {"id": "1039009656", "num": 35, "name": "아델빌리지앞거점", "addr": "경기 평택시 팽성읍 송화리 179-36", "memo": "", "lat": 36.9521599, "lon": 127.0464906, "done": false}, {"id": "1039010044", "num": 36, "name": "송화2리 마을회관크린존", "addr": "경기 평택시 팽성읍 송화리 178-1", "memo": "", "lat": 36.9523978, "lon": 127.0462123, "done": false}, {"id": "1039011725", "num": 37, "name": "유엔빌리지앞거점", "addr": "경기 평택시 팽성읍 송화리 514-1", "memo": "", "lat": 36.9485959, "lon": 127.0445305, "done": false}, {"id": "1039013670", "num": 38, "name": "렌탈하우스거점", "addr": "경기 평택시 팽성읍 송화리 514-7", "memo": "", "lat": 36.947202, "lon": 127.0417275, "done": false}, {"id": "1039015207", "num": 39, "name": "자동차매매단지", "addr": "경기 평택시 팽성읍 송화리 386-2", "memo": "", "lat": 36.9445196, "lon": 127.0439084, "done": false}, {"id": "1039016239", "num": 40, "name": "히어로타운", "addr": "경기 평택시 팽성읍 송화리 761", "memo": "", "lat": 36.9460007, "lon": 127.0446323, "done": false}, {"id": "1039018025", "num": 41, "name": "송화링컨타운", "addr": "경기 평택시 팽성읍 송화리 335-11", "memo": "", "lat": 36.9430616, "lon": 127.0487079, "done": false}, {"id": "1039020700", "num": 42, "name": "송화1리마을회관", "addr": "경기 평택시 팽성읍 송화리 293-3", "memo": "", "lat": 36.9474052, "lon": 127.0476688, "done": false}, {"id": "1039021456", "num": 43, "name": "동산약국앞", "addr": "경기 평택시 팽성읍 송화리 266-26", "memo": "", "lat": 36.9452986, "lon": 127.0516865, "done": false}, {"id": "1039023125", "num": 44, "name": "스카라이용원앞크린존", "addr": "경기 평택시 팽성읍 대사리 산 71-5", "memo": "스카라이용원앞크린존", "lat": 36.9443142, "lon": 127.0526334, "done": false}, {"id": "1039024274", "num": 45, "name": "힐탑거점", "addr": "경기 평택시 팽성읍 석근리 4-23", "memo": "", "lat": 36.9416042, "lon": 127.0515628, "done": false}, {"id": "1039025009", "num": 46, "name": "갤럭시빌거점", "addr": "경기 평택시 팽성읍 석근리 산 2-5", "memo": "", "lat": 36.9431179, "lon": 127.0519276, "done": false}, {"id": "1039027311", "num": 47, "name": "타임리스앞", "addr": "경기 평택시 팽성읍 남산리 산 42-14", "memo": "", "lat": 36.946181, "lon": 127.0532185, "done": false}, {"id": "1039029591", "num": 48, "name": "행복마을거점", "addr": "경기 평택시 팽성읍 남산리 581", "memo": "", "lat": 36.9546609, "lon": 127.0628848, "done": false}, {"id": "1039031411", "num": 49, "name": "행복마을거점2", "addr": "경기 평택시 팽성읍 남산리 584", "memo": "", "lat": 36.9537159, "lon": 127.0642403, "done": false}, {"id": "1039058667", "num": 50, "name": "충전소", "addr": "경기 평택시 팽성읍 남산리 497-1", "memo": "", "lat": 36.9547525, "lon": 127.0601542, "done": false}, {"id": "1039058761", "num": 51, "name": "스티벅스", "addr": "경기 평택시 팽성읍 남산리 466", "memo": "", "lat": 36.9548788, "lon": 127.0597546, "done": false}, {"id": "1039543482", "num": 52, "name": "송화3리마을회관", "addr": "경기 평택시 팽성읍 송화리 155-32", "memo": "", "lat": 36.9546128, "lon": 127.0503814, "done": false}, {"id": "1039543602", "num": 53, "name": "한스빌", "addr": "경기 평택시 팽성읍 송화리 151-13", "memo": "", "lat": 36.954966, "lon": 127.0506422, "done": false}, {"id": "1039545691", "num": 54, "name": "화이트캐슬안쪽", "addr": "경기 평택시 팽성읍 송화리 237-6", "memo": "", "lat": 36.9514946, "lon": 127.0514437, "done": false}, {"id": "1039549887", "num": 55, "name": "성우주택", "addr": "경기도 평택시 팽성읍 송화2길 212", "memo": "", "lat": 36.9443932, "lon": 127.0444382, "done": false}, {"id": "1042189175", "num": 56, "name": "송화빌옆거점", "addr": "경기 평택시 팽성읍 송화리 46-8", "memo": "", "lat": 36.9596298, "lon": 127.0511123, "done": false}, {"id": "1043986449", "num": 57, "name": "리더스타운앞", "addr": "경기 평택시 팽성읍 송화리 659-2", "memo": "", "lat": 36.9541734, "lon": 127.0496671, "done": false}, {"id": "1043987087", "num": 58, "name": "정문앞 주차장", "addr": "경기 평택시 팽성읍 안정리 265-1", "memo": "", "lat": 36.9573542, "lon": 127.0451868, "done": false}, {"id": "1044554972", "num": 59, "name": "세차장앞", "addr": "경기 평택시 팽성읍 안정리 131-12", "memo": "", "lat": 36.9580246, "lon": 127.0456502, "done": false}, {"id": "1044555440", "num": 60, "name": "아메리카부동산", "addr": "경기 평택시 팽성읍 안정리 190-1", "memo": "", "lat": 36.9582553, "lon": 127.0454887, "done": false}, {"id": "1044558623", "num": 61, "name": "노걸대감자탕", "addr": "경기 평택시 팽성읍 안정리 157-3", "memo": "", "lat": 36.9604599, "lon": 127.0485261, "done": false}, {"id": "1045196519", "num": 62, "name": "옛날짜장", "addr": "경기 평택시 팽성읍 안정리 157-8", "memo": "", "lat": 36.9607625, "lon": 127.0488808, "done": false}, {"id": "1046397400", "num": 63, "name": "팽성공원옆 거점", "addr": "경기 평택시 팽성읍 안정리 168-26", "memo": "", "lat": 36.9597066, "lon": 127.0483998, "done": false}, {"id": "1046403103", "num": 64, "name": "31빌리지앞개집", "addr": "경기 평택시 팽성읍 남산리 산 46-18", "memo": "", "lat": 36.9471613, "lon": 127.05317, "done": false}, {"id": "1046403312", "num": 65, "name": "샤인빌리지문전수거", "addr": "경기 평택시 팽성읍 남산리 317-166", "memo": "", "lat": 36.9463572, "lon": 127.0541661, "done": false}, {"id": "1046807089", "num": 66, "name": "귀빈예식장", "addr": "경기 평택시 팽성읍 안정리 210-13", "memo": "", "lat": 36.95589, "lon": 127.0474989, "done": false}, {"id": "1047759000", "num": 67, "name": "사우스빌", "addr": "경기도 평택시 팽성읍 송화1길 69-3", "memo": "", "lat": 36.9474568, "lon": 127.0447364, "done": false}, {"id": "1049885060", "num": 68, "name": "노블하우스", "addr": "경기 평택시 팽성읍 송화리 243-2", "memo": "", "lat": 36.9532382, "lon": 127.0535512, "done": false}, {"id": "1051193575", "num": 69, "name": "보스톤빌리지", "addr": "경기 평택시 팽성읍 남산리 317-99", "memo": "", "lat": 36.9455139, "lon": 127.0538961, "done": false}, {"id": "1053699552", "num": 70, "name": "캐슬뷔페 안쪽빌라", "addr": "경기도 평택시 팽성읍 팽성남산5길 17", "memo": "", "lat": 36.9512014, "lon": 127.0542728, "done": false}, {"id": "1060244471", "num": 71, "name": "포시즌빌", "addr": "경기 평택시 팽성읍 송화리 429-75", "memo": "", "lat": 36.9477385, "lon": 127.0434028, "done": false}, {"id": "1065297764", "num": 72, "name": "오거리거점", "addr": "경기 평택시 팽성읍 안정리 183-18", "memo": "", "lat": 36.9576372, "lon": 127.0496469, "done": false}, {"id": "1073954503", "num": 73, "name": "예스치과", "addr": "경기 평택시 팽성읍 안정리 157-3", "memo": "", "lat": 36.9607659, "lon": 127.0492581, "done": false}, {"id": "1074662488", "num": 74, "name": "스마트하우징", "addr": "경기도 평택시 팽성읍 사거리길 56-27", "memo": "", "lat": 36.9470598, "lon": 127.0545797, "done": false}];
 const STORE_KEY = "hs_paengseong_b1_bases_v1";
@@ -494,12 +572,13 @@ function saveBases() {
 }
 
 async function syncToDb() {
-  if (syncing) return;
+  if (syncing) { syncAgain = true; return; }
   syncing = true;
   try {
     if (pendingDeleteIds.length) {
       const del = pendingDeleteIds.splice(0);
-      await sb.from("haesung_bases").delete().in("id", del);
+      const { error: delErr } = await sb.from("haesung_bases").delete().in("id", del);
+      if (delErr) throw delErr;
     }
     const rows = bases.map(b => ({
       id: String(b.id),
@@ -513,14 +592,21 @@ async function syncToDb() {
       updated_at: new Date().toISOString()
     }));
     if (rows.length) {
-      await sb.from("haesung_bases").upsert(rows, { onConflict: "id" });
+      const { error: upErr } = await sb.from("haesung_bases").upsert(rows, { onConflict: "id" });
+      if (upErr) throw upErr;
     }
     dbReady = true;
     updateSyncLabel();
+    if (isDbModalOpen()) dbSetStatus("저장됨 ✓ " + stampNow());
   } catch (e) {
     console.warn("sync error", e);
+    if (isDbModalOpen()) dbSetStatus("저장 실패: " + (e && e.message ? e.message : "연결 확인"), "var(--red)");
   } finally {
     syncing = false;
+    if (syncAgain) {
+      syncAgain = false;
+      syncToDb();
+    }
   }
 }
 
@@ -548,6 +634,11 @@ async function fetchFromDb(fit) {
       localStorage.setItem(STORE_KEY, JSON.stringify(bases));
       dbReady = true;
       renderAll();
+      if (isDbModalOpen()) {
+        const act = document.activeElement;
+        const tb = document.getElementById("dbTableBody");
+        if (!act || !tb || !tb.contains(act)) renderDbTable();
+      }
       updateSyncLabel();
       if (fit) fitAllBounds();
       fillMissingAddresses();
@@ -1005,6 +1096,316 @@ document.getElementById("printBtn").onclick = () => {
   setTimeout(() => {
     window.print();
   }, 500);
+};
+
+// ===== 🗄️ DB 관리 화면 (거점 표 편집 · CSV) =====
+let dbSaveTimer = null;
+
+function isDbModalOpen() {
+  const el = document.getElementById("dbBackdrop");
+  return !!(el && el.classList.contains("open"));
+}
+function dbSetStatus(msg, color) {
+  const el = document.getElementById("dbStatus");
+  if (!el) return;
+  el.textContent = msg || "";
+  el.style.color = color || "var(--green)";
+}
+function pad2(n) { return String(n).padStart(2, "0"); }
+function dateStamp() {
+  const d = new Date();
+  return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
+}
+function stampNow() {
+  const d = new Date();
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+}
+
+function scheduleSave() {
+  clearTimeout(dbSaveTimer);
+  dbSetStatus("저장 중…", "var(--amber)");
+  dbSaveTimer = setTimeout(() => {
+    dbSaveTimer = null;
+    saveBases();
+  }, 500);
+}
+
+function renderDbTable() {
+  const tbody = document.getElementById("dbTableBody");
+  if (!tbody) return;
+  const doneCount = bases.filter(b => b.done).length;
+  document.getElementById("dbSub").textContent = `전체 ${bases.length}곳 · 완료 ${doneCount}곳 · 표에서 순번·거점명·주소·메모·수거상태를 고치면 공용 DB에 자동 저장됩니다`;
+  if (!bases.length) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">거점이 없습니다. '＋ 새 거점 행 추가'를 눌러 보세요.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = bases.map((b, idx) => `
+    <tr data-bid="${esc(String(b.id))}">
+      <td><input class="db-input num" type="number" min="1" max="${bases.length}" step="1" data-bfield="num" value="${idx + 1}"></td>
+      <td><input class="db-input" data-bfield="name" value="${esc(b.name)}"></td>
+      <td><input class="db-input" data-bfield="addr" value="${esc(b.addr || "")}" placeholder="주소"></td>
+      <td><input class="db-input" data-bfield="memo" value="${esc(b.memo || "")}" placeholder="메모"></td>
+      <td>
+        <select class="db-select" data-bfield="done">
+          <option value="0"${b.done ? "" : " selected"}>○ 미수거</option>
+          <option value="1"${b.done ? " selected" : ""}>✓ 수거완료</option>
+        </select>
+      </td>
+      <td class="db-coord">${Number(b.lat).toFixed(6)}, ${Number(b.lon).toFixed(6)}</td>
+      <td><button type="button" class="mini-btn" style="color:var(--red);border-color:#fecaca;background:#fef2f2;" data-bdel="${esc(String(b.id))}">삭제</button></td>
+    </tr>`).join("");
+}
+
+function openDbModal() {
+  document.getElementById("dbBackdrop").classList.add("open");
+  dbSetStatus("");
+  renderDbTable();
+}
+function closeDbModal() {
+  if (dbSaveTimer) {
+    clearTimeout(dbSaveTimer);
+    dbSaveTimer = null;
+    saveBases();
+  }
+  document.getElementById("dbBackdrop").classList.remove("open");
+}
+
+document.getElementById("dbManageBtn").onclick = openDbModal;
+document.getElementById("dbCloseBtn").onclick = closeDbModal;
+
+document.getElementById("dbAddRowBtn").onclick = () => {
+  const center = map.getCenter();
+  const lat = Number(center.getLat().toFixed(7));
+  const lon = Number(center.getLng().toFixed(7));
+  const id = "custom-" + Date.now();
+  const newItem = { id, num: bases.length + 1, name: "새 거점", addr: "", memo: "", lat, lon, done: false };
+  bases.push(newItem);
+  scheduleSave();
+  renderAll();
+  renderDbTable();
+  const input = document.querySelector('#dbTableBody tr[data-bid="' + id + '"] input[data-bfield="name"]');
+  if (input) { input.focus(); input.select(); input.scrollIntoView({ block: "center" }); }
+  lookupAddress(lat, lon, (addr) => {
+    if (addr && !newItem.addr) {
+      newItem.addr = addr;
+      const addrInput = document.querySelector('#dbTableBody tr[data-bid="' + id + '"] input[data-bfield="addr"]');
+      if (addrInput && !addrInput.value) addrInput.value = addr;
+      scheduleSave();
+      renderAll();
+    }
+  });
+};
+
+document.getElementById("dbSaveAllBtn").onclick = () => {
+  clearTimeout(dbSaveTimer);
+  dbSaveTimer = null;
+  dbSetStatus("저장 중…", "var(--amber)");
+  saveBases();
+};
+
+document.getElementById("dbTableBody").addEventListener("change", (e) => {
+  const tr = e.target.closest("tr[data-bid]");
+  if (!tr) return;
+  const id = tr.dataset.bid;
+  const field = e.target.dataset.bfield;
+  const b = bases.find(x => String(x.id) === id);
+  if (!b || !field) return;
+  if (field === "done") {
+    b.done = e.target.value === "1";
+    renderMap();
+    renderList();
+    renderPrintTable();
+    scheduleSave();
+    return;
+  }
+  if (field === "num") {
+    const target = parseInt(e.target.value, 10);
+    const idx = bases.findIndex(x => String(x.id) === id);
+    if (!isNaN(target) && target >= 1 && target <= bases.length && target - 1 !== idx) {
+      bases.splice(idx, 1);
+      bases.splice(target - 1, 0, b);
+    }
+    bases.forEach((x, i) => { x.num = i + 1; });
+    renderMap();
+    renderList();
+    renderPrintTable();
+    scheduleSave();
+    renderDbTable();
+    return;
+  }
+  b[field] = e.target.value;
+  renderMap();
+  renderList();
+  renderPrintTable();
+  scheduleSave();
+});
+
+document.getElementById("dbTableBody").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-bdel]");
+  if (!btn) return;
+  const id = btn.dataset.bdel;
+  const b = bases.find(x => String(x.id) === id);
+  if (!b) return;
+  if (!confirm(`거점 "${b.name}" (#${b.num})을 공용 DB에서 삭제할까요?`)) return;
+  pendingDeleteIds.push(String(id));
+  bases = bases.filter(x => String(x.id) !== id);
+  if (selectedId === id) selectedId = null;
+  saveBases();
+  renderAll();
+  renderDbTable();
+  dbSetStatus("삭제됨 ✓ " + stampNow());
+});
+
+// --- CSV 유틸 ---
+function csvCell(v) {
+  const s = String(v == null ? "" : v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function toCsv(rows) {
+  return "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+}
+function csvParse(text) {
+  text = String(text || "").replace(/^\uFEFF/, "");
+  const rows = [];
+  let row = [], cur = "", inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQ) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { cur += '"'; i++; } else inQ = false;
+      } else cur += ch;
+    } else if (ch === '"') inQ = true;
+    else if (ch === ",") { row.push(cur); cur = ""; }
+    else if (ch === "\n") { row.push(cur); cur = ""; rows.push(row); row = []; }
+    else if (ch === "\r") { /* skip */ }
+    else cur += ch;
+  }
+  if (cur.length || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter((r) => r.some((c) => String(c).trim() !== ""));
+}
+async function readCsvFile(file) {
+  const buf = await file.arrayBuffer();
+  let text = new TextDecoder("utf-8").decode(buf);
+  if (/\uFFFD/.test(text.slice(0, 300))) {
+    try { text = new TextDecoder("euc-kr").decode(buf); } catch {}
+  }
+  return text;
+}
+function downloadText(filename, text) {
+  const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+function exportBasesCsv() {
+  const rows = [["순번", "거점명", "주소", "메모", "수거상태", "위도", "경도", "ID"]];
+  bases.forEach((b, i) => rows.push([
+    i + 1, b.name, b.addr || "", b.memo || "", b.done ? "수거완료" : "미수거", b.lat, b.lon, b.id
+  ]));
+  downloadText(`해성_거점_팽성B1_${dateStamp()}.csv`, toCsv(rows));
+  dbSetStatus("CSV 내보내기 완료 ✓");
+}
+
+async function importBasesCsv(file) {
+  try {
+    const text = await readCsvFile(file);
+    const rows = csvParse(text);
+    if (rows.length < 2) { alert("CSV에 가져올 거점 행이 없습니다."); return; }
+    const head = rows[0].map(h => h.trim().toLowerCase());
+    const findCol = (...names) => head.findIndex(h => names.includes(h));
+    const iNum = findCol("순번", "번호", "num", "no");
+    const iName = findCol("거점명", "이름", "name");
+    const iAddr = findCol("주소", "addr", "address");
+    const iMemo = findCol("메모", "memo", "비고");
+    const iDone = findCol("수거상태", "상태", "done", "수거");
+    const iLat = findCol("위도", "lat", "latitude");
+    const iLon = findCol("경도", "lng", "lon", "longitude");
+    const iId = findCol("id", "코드");
+    if (iName < 0) { alert("CSV 첫 줄에 '거점명' 열이 있어야 합니다."); return; }
+    const parseDone = (v) => ["수거완료", "완료", "y", "yes", "true", "1", "o", "예", "✓"].includes(String(v || "").trim().toLowerCase());
+    const byId = new Map(bases.map(b => [String(b.id), b]));
+    const byName = new Map(bases.map(b => [b.name.trim(), b]));
+    let added = 0, updated = 0;
+    const changed = [];
+    for (let r = 1; r < rows.length; r++) {
+      const row = rows[r];
+      const name = (row[iName] || "").trim();
+      if (!name) continue;
+      const idCell = iId >= 0 ? (row[iId] || "").trim() : "";
+      let b = (idCell && byId.get(idCell)) || byName.get(name) || null;
+      if (b) {
+        b.name = name;
+        if (iAddr >= 0) b.addr = (row[iAddr] || "").trim();
+        if (iMemo >= 0) b.memo = (row[iMemo] || "").trim();
+        if (iDone >= 0) b.done = parseDone(row[iDone]);
+        const la = iLat >= 0 ? parseFloat(row[iLat]) : NaN;
+        const lo = iLon >= 0 ? parseFloat(row[iLon]) : NaN;
+        if (!isNaN(la)) b.lat = la;
+        if (!isNaN(lo)) b.lon = lo;
+        changed.push(b);
+        updated++;
+      } else {
+        const la = iLat >= 0 ? parseFloat(row[iLat]) : NaN;
+        const lo = iLon >= 0 ? parseFloat(row[iLon]) : NaN;
+        const center = map.getCenter();
+        const nb = {
+          id: idCell || ("custom-" + Date.now() + "-" + r),
+          num: bases.length + 1,
+          name,
+          addr: iAddr >= 0 ? (row[iAddr] || "").trim() : "",
+          memo: iMemo >= 0 ? (row[iMemo] || "").trim() : "",
+          lat: isNaN(la) ? Number(center.getLat().toFixed(7)) : la,
+          lon: isNaN(lo) ? Number(center.getLng().toFixed(7)) : lo,
+          done: iDone >= 0 ? parseDone(row[iDone]) : false
+        };
+        bases.push(nb);
+        byId.set(String(nb.id), nb);
+        byName.set(nb.name, nb);
+        changed.push(nb);
+        added++;
+      }
+    }
+    if (!changed.length) { alert("가져올 거점 행이 없습니다."); return; }
+    if (!confirm(`거점 CSV: ${updated}곳 업데이트, ${added}곳 추가합니다. 계속할까요?`)) return;
+    if (iNum >= 0) {
+      const numOf = new Map();
+      for (let r = 1; r < rows.length; r++) {
+        const name = (rows[r][iName] || "").trim();
+        const idCell = iId >= 0 ? (rows[r][iId] || "").trim() : "";
+        const nVal = parseInt(rows[r][iNum], 10);
+        if (isNaN(nVal)) continue;
+        const b = (idCell && byId.get(idCell)) || byName.get(name);
+        if (b) numOf.set(String(b.id), nVal);
+      }
+      if (numOf.size) {
+        bases.sort((a, b) => {
+          const na = numOf.has(String(a.id)) ? numOf.get(String(a.id)) : 99999;
+          const nb = numOf.has(String(b.id)) ? numOf.get(String(b.id)) : 99999;
+          return na - nb;
+        });
+      }
+    }
+    bases.forEach((b, i) => { b.num = i + 1; });
+    saveBases();
+    renderAll();
+    renderDbTable();
+    dbSetStatus(`CSV 반영 ✓ ${updated}곳 업데이트 · ${added}곳 추가`);
+  } catch (err) {
+    console.warn(err);
+    alert("CSV를 읽지 못했습니다: " + err.message);
+  }
+}
+
+document.getElementById("dbExportCsvBtn").onclick = exportBasesCsv;
+document.getElementById("dbImportCsvInput").onchange = (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (f) importBasesCsv(f);
+  e.target.value = "";
 };
 
 renderAll();
