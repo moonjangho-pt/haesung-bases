@@ -322,6 +322,28 @@ body {
 .db-select { border: 1px solid var(--line); border-radius: 7px; padding: 6px; font-size: 12px; background: #fff; }
 .db-coord { font-size: 11px; color: var(--muted); white-space: nowrap; }
 
+/* 날짜·작업자 바 */
+.subbar {
+  position: sticky; top: 57px; z-index: 29;
+  background: #fff; border-bottom: 1px solid var(--line);
+  padding: 8px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+}
+.subbar .date-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+.subbar input[type="date"] {
+  border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px;
+  font-size: 13px; font-weight: 700; background: #fff; color: var(--ink);
+}
+.subbar .worker-chip {
+  margin-left: auto; border: 1px solid var(--line); background: var(--blue-soft);
+  color: var(--blue); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 800; cursor: pointer;
+}
+.subbar .worker-chip.unset { background: #fff; color: var(--muted); }
+.done-meta { font-size: 11px; color: var(--green); font-weight: 700; margin-top: 3px; }
+.zone-tag { display: inline-block; font-size: 10px; font-weight: 800; color: #475569; background: #e2e8f0; padding: 1px 6px; border-radius: 999px; margin-left: 4px; vertical-align: middle; }
+.filter-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.filter-row select { border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 700; background: #fff; }
+.trash-banner { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 10px; padding: 8px 10px; font-size: 12px; font-weight: 700; }
+
 /* Print view */
 .print-only { display: none; }
 .print-table {
@@ -378,6 +400,7 @@ body {
   .print-header .meta { font-size: 10px; color: #475569; }
   .print-table thead { display: table-header-group; }
   .print-table tr { break-inside: avoid; page-break-inside: avoid; }
+  .subbar { display: none !important; }
 }
 </style>
 </head>
@@ -394,6 +417,15 @@ body {
     <button class="btn" id="printBtn">🖨️ 전체 프린트</button>
   </div>
 </header>
+
+<div class="subbar no-print">
+  <span class="date-label">📅 작업일</span>
+  <button class="mini-btn" id="prevDateBtn" title="전날">◀</button>
+  <input type="date" id="workDateInput">
+  <button class="mini-btn" id="nextDateBtn" title="다음날">▶</button>
+  <button class="mini-btn" id="todayDateBtn">오늘</button>
+  <button class="btn worker-chip unset" id="workerBtn">👤 작업자 설정</button>
+</div>
 
 <main class="wrap">
   <section class="card" id="mapCard">
@@ -431,6 +463,11 @@ body {
         <button class="chip" data-filter="done">수거완료</button>
         <button class="chip" id="sortBtn">정렬: 순번순</button>
       </div>
+      <div class="filter-row">
+        <select id="zoneFilter" title="구역 필터"><option value="">구역: 전체</option></select>
+        <select id="vehicleFilter" title="차량 필터"><option value="">차량: 전체</option></select>
+        <span id="filterCount" style="font-size:12px;color:var(--muted);"></span>
+      </div>
       <div class="stats-bar">
         <span id="statsText">전체 74곳 · 완료 0곳</span>
         <span id="pickHint" style="color:var(--blue);font-weight:700;display:none;">지도를 탭하면 새 거점이 찍힙니다</span>
@@ -444,11 +481,12 @@ body {
       <thead>
         <tr>
           <th style="width:4%;text-align:center;">번호</th>
-          <th style="width:22%;">거점명</th>
-          <th style="width:36%;">주소</th>
-          <th style="width:20%;">현장 메모</th>
-          <th style="width:9%;text-align:center;">상태</th>
-          <th style="width:9%;">비고</th>
+          <th style="width:20%;">거점명</th>
+          <th style="width:31%;">주소</th>
+          <th style="width:17%;">현장 메모</th>
+          <th style="width:8%;text-align:center;">구역</th>
+          <th style="width:8%;text-align:center;">상태</th>
+          <th style="width:12%;">완료자·시간</th>
         </tr>
       </thead>
       <tbody id="printTableBody"></tbody>
@@ -475,6 +513,18 @@ body {
       <label class="field-label">현장 메모</label>
       <input class="input" id="mMemo" placeholder="예: 종량제·재활용 분리함, 골목 진입 주의">
     </div>
+    <div style="display:flex;gap:8px;">
+      <div style="flex:1;">
+        <label class="field-label">구역 (zone)</label>
+        <input class="input" id="mZone" list="zoneList" placeholder="팽성B-1">
+      </div>
+      <div style="flex:1;">
+        <label class="field-label">차량 (vehicle)</label>
+        <input class="input" id="mVehicle" list="vehicleList" placeholder="예: 1호차">
+      </div>
+    </div>
+    <datalist id="zoneList"></datalist>
+    <datalist id="vehicleList"></datalist>
     <div style="display:flex;gap:8px;">
       <div style="flex:1;">
         <label class="field-label">위도 (lat)</label>
@@ -511,23 +561,47 @@ body {
       <button class="btn" id="dbSaveAllBtn">💾 지금 저장</button>
       <button class="btn" id="dbExportCsvBtn">⬇ CSV 내보내기 (엑셀)</button>
       <label class="btn" style="position:relative;overflow:hidden;cursor:pointer;">⬆ CSV 불러오기<input type="file" id="dbImportCsvInput" accept=".csv,text/csv" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;"></label>
+      <button class="btn" id="dbTrashBtn">🗑️ 휴지통</button>
       <span class="db-status" id="dbStatus"></span>
     </div>
+    <div class="trash-banner" id="dbTrashBanner" style="display:none;">🗑️ 휴지통 모드 — 삭제한 거점은 여기서 복구하거나 영구 삭제할 수 있습니다.</div>
     <div class="db-table-wrap">
       <table class="db-table" id="dbTable">
-        <thead>
+        <thead id="dbTableHead">
           <tr>
             <th style="width:56px;">순번</th>
-            <th style="width:170px;">거점명</th>
+            <th style="width:160px;">거점명</th>
             <th>주소</th>
-            <th style="width:170px;">메모</th>
+            <th style="width:150px;">메모</th>
+            <th style="width:96px;">구역</th>
+            <th style="width:90px;">차량</th>
             <th style="width:104px;">수거상태</th>
-            <th style="width:150px;">좌표(위도, 경도)</th>
+            <th style="width:118px;">완료자·시간</th>
+            <th style="width:136px;">좌표(위도, 경도)</th>
             <th style="width:62px;">관리</th>
           </tr>
         </thead>
         <tbody id="dbTableBody"></tbody>
       </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop no-print" id="workerBackdrop">
+  <div class="modal" style="max-width:420px;">
+    <h2>👤 작업자 설정</h2>
+    <div style="font-size:12px;color:var(--muted);">이 기기에만 저장되며(로그인 없음), 수거 체크 시 완료자 이름으로 기록됩니다.</div>
+    <div>
+      <label class="field-label">이름 *</label>
+      <input class="input" id="wName" placeholder="예: 김현장">
+    </div>
+    <div>
+      <label class="field-label">차량</label>
+      <input class="input" id="wVehicle" placeholder="예: 1호차 / 1234">
+    </div>
+    <div style="display:flex;gap:8px;margin-top:4px;">
+      <button class="btn" id="wCancelBtn" style="flex:1;justify-content:center;">취소</button>
+      <button class="btn primary" id="wSaveBtn" style="flex:1;justify-content:center;">저장</button>
     </div>
   </div>
 </div>
@@ -544,16 +618,28 @@ let syncAgain = false;
 let pendingDeleteIds = [];
 const DEFAULT_BASES = [{"id": "1038974055", "num": 1, "name": "팽성보건지소", "addr": "경기도 평택시 팽성읍 팽성남산4길 6", "memo": "", "lat": 36.9579351, "lon": 127.0600939, "done": false}, {"id": "1038975165", "num": 2, "name": "돈갓돈가스", "addr": "경기 평택시 팽성읍 송화리 791", "memo": "", "lat": 36.9601132, "lon": 127.0580205, "done": false}, {"id": "1038979304", "num": 3, "name": "그린스타빌", "addr": "경기 평택시 팽성읍 송화리 96-1", "memo": "", "lat": 36.9607198, "lon": 127.0558157, "done": false}, {"id": "1038979534", "num": 4, "name": "아름헤어", "addr": "경기 평택시 팽성읍 송화리 73-2", "memo": "", "lat": 36.9597904, "lon": 127.0545394, "done": false}, {"id": "1038980137", "num": 5, "name": "안정공원옆거점", "addr": "경기도 평택시 팽성읍 안정순환로267번길 42", "memo": "", "lat": 36.959395, "lon": 127.052253, "done": false}, {"id": "1038980760", "num": 6, "name": "서경아파트", "addr": "경기도 평택시 팽성읍 안정로58번길 36", "memo": "", "lat": 36.9608947, "lon": 127.0516028, "done": false}, {"id": "1038981352", "num": 7, "name": "신경파크", "addr": "경기도 평택시 팽성읍 안정로58번길 40", "memo": "", "lat": 36.9611146, "lon": 127.0516029, "done": false}, {"id": "1038982367", "num": 8, "name": "유엔빌라", "addr": "경기 평택시 팽성읍 송화리 36-14", "memo": "", "lat": 36.9609777, "lon": 127.0512615, "done": false}, {"id": "1038983412", "num": 9, "name": "유신빌라앞거점", "addr": "경기도 평택시 팽성읍 안정순환로263번길 68", "memo": "", "lat": 36.9627327, "lon": 127.0521071, "done": false}, {"id": "1038984248", "num": 10, "name": "그린타운앞거점", "addr": "경기 평택시 팽성읍 송화리 24-106", "memo": "", "lat": 36.963154, "lon": 127.0530641, "done": false}, {"id": "1038985085", "num": 11, "name": "영동아파트", "addr": "경기도 평택시 팽성읍 동서촌로 10", "memo": "", "lat": 36.9631897, "lon": 127.0536929, "done": false}, {"id": "1038986376", "num": 12, "name": "연탄집건너거점", "addr": "경기 평택시 팽성읍 안정리 26-9", "memo": "연탄집앞거점", "lat": 36.9616126, "lon": 127.0501255, "done": false}, {"id": "1038988061", "num": 13, "name": "육미제당앞거점", "addr": "경기 평택시 팽성읍 안정리 153-2", "memo": "", "lat": 36.9600852, "lon": 127.048027, "done": false}, {"id": "1038988676", "num": 14, "name": "하워드호텔 지나서거점", "addr": "경기 평택시 팽성읍 안정리 153-2", "memo": "", "lat": 36.9591378, "lon": 127.0467778, "done": false}, {"id": "1038990703", "num": 15, "name": "송화주공옆거점", "addr": "경기 평택시 팽성읍 안정리 192-41", "memo": "", "lat": 36.9578254, "lon": 127.0477606, "done": false}, {"id": "1038991315", "num": 16, "name": "송화주공뒤거점", "addr": "경기 평택시 팽성읍 안정리 200-6", "memo": "", "lat": 36.9570932, "lon": 127.0489683, "done": false}, {"id": "1038992414", "num": 17, "name": "대성주택거점", "addr": "경기 평택시 팽성읍 송화리 50-77", "memo": "", "lat": 36.9585413, "lon": 127.0509769, "done": false}, {"id": "1038992643", "num": 18, "name": "송화빌라거점", "addr": "경기 평택시 팽성읍 송화리 49-1", "memo": "", "lat": 36.9587647, "lon": 127.0512151, "done": false}, {"id": "1038994558", "num": 19, "name": "송화떡집중간거점", "addr": "경기 평택시 팽성읍 송화리 138-8", "memo": "", "lat": 36.9574635, "lon": 127.0512142, "done": false}, {"id": "1038995212", "num": 20, "name": "송화떡집전우측거점", "addr": "경기 평택시 팽성읍 송화리 146-24", "memo": "", "lat": 36.9562532, "lon": 127.0494304, "done": false}, {"id": "1038995848", "num": 21, "name": "송화떡집대로우회전거점", "addr": "경기 평택시 팽성읍 안정리 131-4", "memo": "", "lat": 36.9556302, "lon": 127.0482129, "done": false}, {"id": "1038997571", "num": 22, "name": "공영주차장옆거점", "addr": "경기 평택시 팽성읍 안정리 131-4", "memo": "", "lat": 36.9568925, "lon": 127.046233, "done": false}, {"id": "1038997803", "num": 23, "name": "주공입구거점", "addr": "경기 평택시 팽성읍 안정리 213", "memo": "", "lat": 36.9572562, "lon": 127.0469473, "done": false}, {"id": "1038999009", "num": 24, "name": "두레식당전클린존", "addr": "경기 평택시 팽성읍 송화리 156-7", "memo": "", "lat": 36.9546276, "lon": 127.0495416, "done": false}, {"id": "1039000657", "num": 25, "name": "월드빌앞 거점", "addr": "경기 평택시 팽성읍 송화리 151-13", "memo": "", "lat": 36.954757, "lon": 127.0504803, "done": false}, {"id": "1039001553", "num": 26, "name": "대동자동차지나거점", "addr": "경기 평택시 팽성읍 송화리 220-12", "memo": "", "lat": 36.9528856, "lon": 127.0521498, "done": false}, {"id": "1039002967", "num": 27, "name": "화이트캐슬(2)", "addr": "경기 평택시 팽성읍 송화리 237-6", "memo": "", "lat": 36.9514582, "lon": 127.0523868, "done": false}, {"id": "1039003533", "num": 28, "name": "화이트캐슬앞정류장", "addr": "경기 평택시 팽성읍 남산리 282-4", "memo": "", "lat": 36.951613, "lon": 127.0527821, "done": false}, {"id": "1039004104", "num": 29, "name": "캐슬뷔페확인", "addr": "경기도 평택시 팽성읍 팽성남산5길 3", "memo": "", "lat": 36.9505208, "lon": 127.0528487, "done": false}, {"id": "1039004919", "num": 30, "name": "이글빌앞거점", "addr": "경기 평택시 팽성읍 송화리 231-8", "memo": "", "lat": 36.9508178, "lon": 127.0494628, "done": false}, {"id": "1039006940", "num": 31, "name": "웨스턴빌", "addr": "경기 평택시 팽성읍 송화리 227-6", "memo": "", "lat": 36.9517189, "lon": 127.0495218, "done": false}, {"id": "1039007046", "num": 32, "name": "바니빌리지", "addr": "경기 평택시 팽성읍 송화리 223-1", "memo": "", "lat": 36.952245, "lon": 127.0497601, "done": false}, {"id": "1039007854", "num": 33, "name": "해오름빌앞", "addr": "경기 평택시 팽성읍 송화리 210-15", "memo": "", "lat": 36.9513877, "lon": 127.0485515, "done": false}, {"id": "1039008773", "num": 34, "name": "성영포유거점", "addr": "경기 평택시 팽성읍 송화리 193-2", "memo": "", "lat": 36.9523826, "lon": 127.0481704, "done": false}, {"id": "1039009656", "num": 35, "name": "아델빌리지앞거점", "addr": "경기 평택시 팽성읍 송화리 179-36", "memo": "", "lat": 36.9521599, "lon": 127.0464906, "done": false}, {"id": "1039010044", "num": 36, "name": "송화2리 마을회관크린존", "addr": "경기 평택시 팽성읍 송화리 178-1", "memo": "", "lat": 36.9523978, "lon": 127.0462123, "done": false}, {"id": "1039011725", "num": 37, "name": "유엔빌리지앞거점", "addr": "경기 평택시 팽성읍 송화리 514-1", "memo": "", "lat": 36.9485959, "lon": 127.0445305, "done": false}, {"id": "1039013670", "num": 38, "name": "렌탈하우스거점", "addr": "경기 평택시 팽성읍 송화리 514-7", "memo": "", "lat": 36.947202, "lon": 127.0417275, "done": false}, {"id": "1039015207", "num": 39, "name": "자동차매매단지", "addr": "경기 평택시 팽성읍 송화리 386-2", "memo": "", "lat": 36.9445196, "lon": 127.0439084, "done": false}, {"id": "1039016239", "num": 40, "name": "히어로타운", "addr": "경기 평택시 팽성읍 송화리 761", "memo": "", "lat": 36.9460007, "lon": 127.0446323, "done": false}, {"id": "1039018025", "num": 41, "name": "송화링컨타운", "addr": "경기 평택시 팽성읍 송화리 335-11", "memo": "", "lat": 36.9430616, "lon": 127.0487079, "done": false}, {"id": "1039020700", "num": 42, "name": "송화1리마을회관", "addr": "경기 평택시 팽성읍 송화리 293-3", "memo": "", "lat": 36.9474052, "lon": 127.0476688, "done": false}, {"id": "1039021456", "num": 43, "name": "동산약국앞", "addr": "경기 평택시 팽성읍 송화리 266-26", "memo": "", "lat": 36.9452986, "lon": 127.0516865, "done": false}, {"id": "1039023125", "num": 44, "name": "스카라이용원앞크린존", "addr": "경기 평택시 팽성읍 대사리 산 71-5", "memo": "스카라이용원앞크린존", "lat": 36.9443142, "lon": 127.0526334, "done": false}, {"id": "1039024274", "num": 45, "name": "힐탑거점", "addr": "경기 평택시 팽성읍 석근리 4-23", "memo": "", "lat": 36.9416042, "lon": 127.0515628, "done": false}, {"id": "1039025009", "num": 46, "name": "갤럭시빌거점", "addr": "경기 평택시 팽성읍 석근리 산 2-5", "memo": "", "lat": 36.9431179, "lon": 127.0519276, "done": false}, {"id": "1039027311", "num": 47, "name": "타임리스앞", "addr": "경기 평택시 팽성읍 남산리 산 42-14", "memo": "", "lat": 36.946181, "lon": 127.0532185, "done": false}, {"id": "1039029591", "num": 48, "name": "행복마을거점", "addr": "경기 평택시 팽성읍 남산리 581", "memo": "", "lat": 36.9546609, "lon": 127.0628848, "done": false}, {"id": "1039031411", "num": 49, "name": "행복마을거점2", "addr": "경기 평택시 팽성읍 남산리 584", "memo": "", "lat": 36.9537159, "lon": 127.0642403, "done": false}, {"id": "1039058667", "num": 50, "name": "충전소", "addr": "경기 평택시 팽성읍 남산리 497-1", "memo": "", "lat": 36.9547525, "lon": 127.0601542, "done": false}, {"id": "1039058761", "num": 51, "name": "스티벅스", "addr": "경기 평택시 팽성읍 남산리 466", "memo": "", "lat": 36.9548788, "lon": 127.0597546, "done": false}, {"id": "1039543482", "num": 52, "name": "송화3리마을회관", "addr": "경기 평택시 팽성읍 송화리 155-32", "memo": "", "lat": 36.9546128, "lon": 127.0503814, "done": false}, {"id": "1039543602", "num": 53, "name": "한스빌", "addr": "경기 평택시 팽성읍 송화리 151-13", "memo": "", "lat": 36.954966, "lon": 127.0506422, "done": false}, {"id": "1039545691", "num": 54, "name": "화이트캐슬안쪽", "addr": "경기 평택시 팽성읍 송화리 237-6", "memo": "", "lat": 36.9514946, "lon": 127.0514437, "done": false}, {"id": "1039549887", "num": 55, "name": "성우주택", "addr": "경기도 평택시 팽성읍 송화2길 212", "memo": "", "lat": 36.9443932, "lon": 127.0444382, "done": false}, {"id": "1042189175", "num": 56, "name": "송화빌옆거점", "addr": "경기 평택시 팽성읍 송화리 46-8", "memo": "", "lat": 36.9596298, "lon": 127.0511123, "done": false}, {"id": "1043986449", "num": 57, "name": "리더스타운앞", "addr": "경기 평택시 팽성읍 송화리 659-2", "memo": "", "lat": 36.9541734, "lon": 127.0496671, "done": false}, {"id": "1043987087", "num": 58, "name": "정문앞 주차장", "addr": "경기 평택시 팽성읍 안정리 265-1", "memo": "", "lat": 36.9573542, "lon": 127.0451868, "done": false}, {"id": "1044554972", "num": 59, "name": "세차장앞", "addr": "경기 평택시 팽성읍 안정리 131-12", "memo": "", "lat": 36.9580246, "lon": 127.0456502, "done": false}, {"id": "1044555440", "num": 60, "name": "아메리카부동산", "addr": "경기 평택시 팽성읍 안정리 190-1", "memo": "", "lat": 36.9582553, "lon": 127.0454887, "done": false}, {"id": "1044558623", "num": 61, "name": "노걸대감자탕", "addr": "경기 평택시 팽성읍 안정리 157-3", "memo": "", "lat": 36.9604599, "lon": 127.0485261, "done": false}, {"id": "1045196519", "num": 62, "name": "옛날짜장", "addr": "경기 평택시 팽성읍 안정리 157-8", "memo": "", "lat": 36.9607625, "lon": 127.0488808, "done": false}, {"id": "1046397400", "num": 63, "name": "팽성공원옆 거점", "addr": "경기 평택시 팽성읍 안정리 168-26", "memo": "", "lat": 36.9597066, "lon": 127.0483998, "done": false}, {"id": "1046403103", "num": 64, "name": "31빌리지앞개집", "addr": "경기 평택시 팽성읍 남산리 산 46-18", "memo": "", "lat": 36.9471613, "lon": 127.05317, "done": false}, {"id": "1046403312", "num": 65, "name": "샤인빌리지문전수거", "addr": "경기 평택시 팽성읍 남산리 317-166", "memo": "", "lat": 36.9463572, "lon": 127.0541661, "done": false}, {"id": "1046807089", "num": 66, "name": "귀빈예식장", "addr": "경기 평택시 팽성읍 안정리 210-13", "memo": "", "lat": 36.95589, "lon": 127.0474989, "done": false}, {"id": "1047759000", "num": 67, "name": "사우스빌", "addr": "경기도 평택시 팽성읍 송화1길 69-3", "memo": "", "lat": 36.9474568, "lon": 127.0447364, "done": false}, {"id": "1049885060", "num": 68, "name": "노블하우스", "addr": "경기 평택시 팽성읍 송화리 243-2", "memo": "", "lat": 36.9532382, "lon": 127.0535512, "done": false}, {"id": "1051193575", "num": 69, "name": "보스톤빌리지", "addr": "경기 평택시 팽성읍 남산리 317-99", "memo": "", "lat": 36.9455139, "lon": 127.0538961, "done": false}, {"id": "1053699552", "num": 70, "name": "캐슬뷔페 안쪽빌라", "addr": "경기도 평택시 팽성읍 팽성남산5길 17", "memo": "", "lat": 36.9512014, "lon": 127.0542728, "done": false}, {"id": "1060244471", "num": 71, "name": "포시즌빌", "addr": "경기 평택시 팽성읍 송화리 429-75", "memo": "", "lat": 36.9477385, "lon": 127.0434028, "done": false}, {"id": "1065297764", "num": 72, "name": "오거리거점", "addr": "경기 평택시 팽성읍 안정리 183-18", "memo": "", "lat": 36.9576372, "lon": 127.0496469, "done": false}, {"id": "1073954503", "num": 73, "name": "예스치과", "addr": "경기 평택시 팽성읍 안정리 157-3", "memo": "", "lat": 36.9607659, "lon": 127.0492581, "done": false}, {"id": "1074662488", "num": 74, "name": "스마트하우징", "addr": "경기도 평택시 팽성읍 사거리길 56-27", "memo": "", "lat": 36.9470598, "lon": 127.0545797, "done": false}];
 const STORE_KEY = "hs_paengseong_b1_bases_v1";
+const WORKER_NAME_KEY = "hs_worker_name";
+const WORKER_VEHICLE_KEY = "hs_worker_vehicle";
+
+function localDateStr(d = new Date()) {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+function getWorkerName() { try { return (localStorage.getItem(WORKER_NAME_KEY) || "").trim(); } catch { return ""; } }
+function getWorkerVehicle() { try { return (localStorage.getItem(WORKER_VEHICLE_KEY) || "").trim(); } catch { return ""; } }
+
+function normBase(b) {
+  return { ...b, id: String(b.id), zone: String(b.zone || "팽성B-1").trim() || "팽성B-1", vehicle: String(b.vehicle || "").trim(), done: false };
+}
 
 function loadBases() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed.map(normBase);
     }
   } catch (e) {}
-  return DEFAULT_BASES.map(x => ({...x}));
+  return DEFAULT_BASES.map(normBase);
 }
 
 let bases = loadBases();
@@ -564,6 +650,26 @@ let showRoute = false;
 let addPinMode = false;
 let myPos = null;
 let editingId = null;
+let workDate = localDateStr();
+let logsMap = new Map();        // base_id -> haesung_base_logs row for workDate
+let trashedBases = [];
+let dbTrashMode = false;
+let pendingToggleAfterWorker = null;
+
+function logFor(b) { return logsMap.get(String(b.id)) || null; }
+function isDone(b) { const l = logFor(b); return !!(l && l.done); }
+function fmtHHMM(ts) {
+  if (!ts) return "";
+  const d = new Date(ts);
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+function doneMetaText(b) {
+  const l = logFor(b);
+  if (!l || !l.done) return "";
+  const who = l.worker_name ? l.worker_name + " · " : "";
+  return "✓ " + who + fmtHHMM(l.checked_at);
+}
+function doneCountNow() { return bases.filter(isDone).length; }
 
 function saveBases() {
   bases.forEach((b, i) => b.num = i + 1);
@@ -575,11 +681,7 @@ async function syncToDb() {
   if (syncing) { syncAgain = true; return; }
   syncing = true;
   try {
-    if (pendingDeleteIds.length) {
-      const del = pendingDeleteIds.splice(0);
-      const { error: delErr } = await sb.from("haesung_bases").delete().in("id", del);
-      if (delErr) throw delErr;
-    }
+    const nowIso = new Date().toISOString();
     const rows = bases.map(b => ({
       id: String(b.id),
       num: b.num,
@@ -588,8 +690,9 @@ async function syncToDb() {
       lat: Number(b.lat),
       lng: Number(b.lon),
       memo: b.memo || "",
-      done: !!b.done,
-      updated_at: new Date().toISOString()
+      zone: b.zone || "팽성B-1",
+      vehicle: b.vehicle || "",
+      updated_at: nowIso
     }));
     if (rows.length) {
       const { error: upErr } = await sb.from("haesung_bases").upsert(rows, { onConflict: "id" });
@@ -613,25 +716,34 @@ async function syncToDb() {
 function updateSyncLabel() {
   const el = document.getElementById("topSub");
   if (el) {
-    el.textContent = `팽성B-1 · 전체 ${bases.length}곳` + (dbReady ? " · 공용DB 실시간" : " · 오프라인 저장");
+    el.textContent = `작업일 ${workDate} · 전체 ${bases.length}곳 · 완료 ${doneCountNow()}곳` + (dbReady ? " · 공용DB 실시간" : " · 오프라인 저장");
   }
 }
 
 async function fetchFromDb(fit) {
   try {
     const { data, error } = await sb.from("haesung_bases").select("*").order("num", { ascending: true });
-    if (!error && Array.isArray(data) && data.length > 0) {
-      bases = data.map((r, i) => ({
-        id: r.id,
-        num: r.num || (i + 1),
-        name: r.name,
-        addr: r.addr || "",
-        memo: r.memo || "",
-        lat: r.lat,
-        lon: r.lng,
-        done: !!r.done
-      }));
-      localStorage.setItem(STORE_KEY, JSON.stringify(bases));
+    if (!error && Array.isArray(data)) {
+      const active = data.filter(r => !r.deleted_at);
+      trashedBases = data.filter(r => r.deleted_at).map(r => ({
+        id: String(r.id), num: r.num, name: r.name, addr: r.addr || "", memo: r.memo || "",
+        lat: r.lat, lon: r.lng, zone: r.zone || "팽성B-1", vehicle: r.vehicle || "", deleted_at: r.deleted_at
+      })).sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at));
+      if (active.length > 0) {
+        bases = active.map((r, i) => ({
+          id: String(r.id),
+          num: r.num || (i + 1),
+          name: r.name,
+          addr: r.addr || "",
+          memo: r.memo || "",
+          lat: r.lat,
+          lon: r.lng,
+          zone: r.zone || "팽성B-1",
+          vehicle: r.vehicle || "",
+          done: false
+        }));
+        localStorage.setItem(STORE_KEY, JSON.stringify(bases));
+      }
       dbReady = true;
       renderAll();
       if (isDbModalOpen()) {
@@ -647,6 +759,61 @@ async function fetchFromDb(fit) {
     console.warn("fetch error", e);
   }
 }
+
+async function fetchLogs() {
+  const d = workDate;
+  try {
+    const { data, error } = await sb.from("haesung_base_logs").select("*").eq("work_date", d);
+    if (d !== workDate) return;
+    if (!error && Array.isArray(data)) {
+      const m = new Map();
+      data.forEach(r => m.set(String(r.base_id), r));
+      logsMap = m;
+      dbReady = true;
+      renderAll();
+      if (isDbModalOpen()) {
+        const act = document.activeElement;
+        const tb = document.getElementById("dbTableBody");
+        if (!act || !tb || !tb.contains(act)) renderDbTable();
+      }
+      updateSyncLabel();
+    }
+  } catch (e) {
+    console.warn("fetch logs error", e);
+  }
+}
+
+async function upsertLogsBatch(pairs) {
+  if (!pairs.length) return;
+  const nowIso = new Date().toISOString();
+  const who = getWorkerName();
+  const rows = pairs.map(([b, done]) => {
+    const prev = logsMap.get(String(b.id));
+    return {
+      id: `${workDate}__${String(b.id)}`,
+      work_date: workDate,
+      base_id: String(b.id),
+      done: !!done,
+      worker_name: who,
+      note: prev ? (prev.note || "") : "",
+      checked_at: nowIso
+    };
+  });
+  rows.forEach(r => logsMap.set(String(r.base_id), r));
+  renderAll();
+  if (isDbModalOpen()) renderDbTable();
+  updateSyncLabel();
+  try {
+    const { error } = await sb.from("haesung_base_logs").upsert(rows, { onConflict: "id" });
+    if (error) throw error;
+    dbReady = true;
+    if (isDbModalOpen()) dbSetStatus("완료 저장됨 ✓ " + stampNow());
+  } catch (e) {
+    console.warn("log save error", e);
+    if (isDbModalOpen()) dbSetStatus("완료 저장 실패: " + (e && e.message ? e.message : "연결 확인"), "var(--red)");
+  }
+}
+async function writeLog(b, done) { return upsertLogsBatch([[b, done]]); }
 
 let fillingAddrs = false;
 async function fillMissingAddresses() {
@@ -678,6 +845,14 @@ sb.channel("haesung_bases_rt")
   })
   .subscribe();
 
+let rtLogTimer = null;
+sb.channel("haesung_base_logs_rt")
+  .on("postgres_changes", { event: "*", schema: "public", table: "haesung_base_logs" }, () => {
+    clearTimeout(rtLogTimer);
+    rtLogTimer = setTimeout(fetchLogs, 300);
+  })
+  .subscribe();
+
 const map = new kakao.maps.Map(document.getElementById("map"), {
   center: new kakao.maps.LatLng(36.9600, 127.0580),
   level: 6
@@ -704,17 +879,49 @@ function fitAllBounds() {
   map.setBounds(bounds);
 }
 
+function matchesZoneVehicle(b) {
+  const zEl = document.getElementById("zoneFilter");
+  const vEl = document.getElementById("vehicleFilter");
+  const zf = zEl ? zEl.value : "";
+  const vf = vEl ? vEl.value : "";
+  if (zf && (b.zone || "팽성B-1") !== zf) return false;
+  if (vf && (b.vehicle || "") !== vf) return false;
+  return true;
+}
+
+let filterSig = "";
+function populateFilterSelects() {
+  const zSel = document.getElementById("zoneFilter");
+  const vSel = document.getElementById("vehicleFilter");
+  if (!zSel || !vSel) return;
+  const zones = [...new Set(bases.map(b => b.zone || "팽성B-1").filter(Boolean))];
+  const vehicles = [...new Set(bases.map(b => (b.vehicle || "").trim()).filter(Boolean))];
+  const sig = JSON.stringify([zones, vehicles]);
+  if (sig === filterSig) return;
+  filterSig = sig;
+  const zCur = zSel.value, vCur = vSel.value;
+  zSel.innerHTML = `<option value="">구역: 전체 (${bases.length})</option>` + zones.map(z => `<option value="${esc(z)}">${esc(z)}</option>`).join("");
+  vSel.innerHTML = `<option value="">차량: 전체</option>` + vehicles.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+  if (zones.includes(zCur)) zSel.value = zCur;
+  if (vehicles.includes(vCur)) vSel.value = vCur;
+  const zl = document.getElementById("zoneList");
+  const vl = document.getElementById("vehicleList");
+  if (zl) zl.innerHTML = zones.map(z => `<option value="${esc(z)}">`).join("");
+  if (vl) vl.innerHTML = vehicles.map(v => `<option value="${esc(v)}">`).join("");
+}
+
 function renderMap() {
   overlays.forEach(o => o.setMap(null));
   overlays = [];
   if (polyline) { polyline.setMap(null); polyline = null; }
 
   const path = [];
-  bases.forEach(b => {
+  bases.filter(matchesZoneVehicle).forEach(b => {
     const pos = new kakao.maps.LatLng(b.lat, b.lon);
     path.push(pos);
     const el = document.createElement("div");
-    el.className = "pin-badge" + (b.done ? " done" : "") + (b.id === selectedId ? " selected" : "");
+    const dn = isDone(b);
+    el.className = "pin-badge" + (dn ? " done" : "") + (b.id === selectedId ? " selected" : "");
     el.textContent = b.num;
     el.title = b.name;
     el.onclick = () => selectBase(b.id, true);
@@ -743,10 +950,13 @@ function renderMap() {
 function getVisibleBases() {
   const q = document.getElementById("searchInput").value.trim().toLowerCase();
   let list = bases.filter(b => {
-    if (filterMode === "todo" && b.done) return false;
-    if (filterMode === "done" && !b.done) return false;
+    if (!matchesZoneVehicle(b)) return false;
+    const dn = isDone(b);
+    if (filterMode === "todo" && dn) return false;
+    if (filterMode === "done" && !dn) return false;
     if (q) {
-      const hay = (b.name + " " + (b.addr || "") + " " + (b.memo || "")).toLowerCase();
+      const l = logFor(b);
+      const hay = (b.name + " " + (b.addr || "") + " " + (b.memo || "") + " " + (b.zone || "") + " " + (b.vehicle || "") + " " + (dn && l && l.worker_name ? l.worker_name : "")).toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -759,30 +969,34 @@ function getVisibleBases() {
 
 function renderList() {
   const listEl = document.getElementById("baseList");
-  const doneCount = bases.filter(b => b.done).length;
-  document.getElementById("topSub").textContent = `팽성B-1 · 전체 ${bases.length}곳 (완료 ${doneCount}곳)`;
-  document.getElementById("statsText").textContent = `전체 ${bases.length}곳 · 완료 ${doneCount}곳 · 미수거 ${bases.length - doneCount}곳`;
-
+  const doneCount = doneCountNow();
   const visible = getVisibleBases();
+  const fc = document.getElementById("filterCount");
+  if (fc) fc.textContent = visible.length === bases.length ? "" : `표시 ${visible.length}곳`;
+  document.getElementById("statsText").textContent = `작업일 ${workDate} · 전체 ${bases.length}곳 · 완료 ${doneCount}곳 · 미수거 ${bases.length - doneCount}곳`;
+
   listEl.innerHTML = "";
   visible.forEach(b => {
     const row = document.createElement("div");
+    const dn = isDone(b);
     row.className = "base-item" + (b.id === selectedId ? " selected" : "");
     row.id = "base-" + b.id;
     const dStr = myPos ? ` · ${distM(myPos.lat, myPos.lon, b.lat, b.lon)}m` : "";
     const kakaoNav = `https://map.kakao.com/link/to/${encodeURIComponent(b.name)},${b.lat},${b.lon}`;
+    const meta = doneMetaText(b);
     row.innerHTML = `
       <div class="base-left" onclick="selectBase('${b.id}', false)">
-        <div class="num-pill ${b.done ? 'done' : ''}">${b.num}</div>
+        <div class="num-pill ${dn ? 'done' : ''}">${b.num}</div>
         <div style="min-width:0;">
-          <div class="base-title">${esc(b.name)}</div>
+          <div class="base-title">${esc(b.name)}${b.zone ? `<span class="zone-tag">${esc(b.zone)}</span>` : ""}${b.vehicle ? `<span class="zone-tag" style="background:#dbeafe;color:#1d4ed8;">🚚 ${esc(b.vehicle)}</span>` : ""}</div>
           <div class="base-addr">${esc(b.addr || `${b.lat}, ${b.lon}`)}${dStr}</div>
           ${b.memo ? `<div class="base-memo">${esc(b.memo)}</div>` : ""}
+          ${meta ? `<div class="done-meta">${esc(meta)}</div>` : ""}
         </div>
       </div>
       <div class="base-actions">
         ${sortMode === "num" ? `<button class="mini-btn" onclick="moveBase('${b.id}', -1)" title="위로">▲</button><button class="mini-btn" onclick="moveBase('${b.id}', 1)" title="아래로">▼</button>` : ""}
-        <button class="mini-btn ${b.done ? 'done-on' : ''}" onclick="toggleDone('${b.id}')">${b.done ? '✓ 완료' : '미수거'}</button>
+        <button class="mini-btn ${dn ? 'done-on' : ''}" onclick="toggleDone('${b.id}')">${dn ? '✓ 완료' : '미수거'}</button>
         <a class="mini-btn" href="${kakaoNav}" target="_blank" rel="noopener">길찾기</a>
         <button class="mini-btn" onclick="openEditModal('${b.id}')">수정</button>
       </div>
@@ -795,8 +1009,11 @@ function renderPrintTable() {
   const tbody = document.getElementById("printTableBody");
   const now = new Date();
   const stamp = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
-  const doneCount = bases.filter(b => b.done).length;
-  document.getElementById("printMeta").textContent = `총 ${bases.length}곳 (완료 ${doneCount} / 미수거 ${bases.length - doneCount}) · 출력: ${stamp}`;
+  const doneCount = doneCountNow();
+  const zones = [...new Set(bases.map(b => b.zone || "팽성B-1"))];
+  const h1 = document.querySelector("#printHeader h1");
+  if (h1) h1.textContent = `평택해성환경 · 거점지 수거 현황 (${zones.join(", ")})`;
+  document.getElementById("printMeta").textContent = `작업일 ${workDate} · 총 ${bases.length}곳 (완료 ${doneCount} / 미수거 ${bases.length - doneCount}) · 출력: ${stamp}`;
 
   tbody.innerHTML = bases.map(b => `
     <tr>
@@ -804,8 +1021,9 @@ function renderPrintTable() {
       <td style="font-weight:700;">${esc(b.name)}</td>
       <td>${esc(b.addr || `${b.lat}, ${b.lon}`)}</td>
       <td>${esc(b.memo || "")}</td>
-      <td style="text-align:center;">${b.done ? "수거완료" : "대기"}</td>
-      <td></td>
+      <td style="text-align:center;">${esc(b.zone || "")}</td>
+      <td style="text-align:center;">${isDone(b) ? "수거완료" : "대기"}</td>
+      <td>${esc(doneMetaText(b))}</td>
     </tr>
   `).join("");
 }
@@ -815,9 +1033,11 @@ function esc(s) {
 }
 
 function renderAll() {
+  populateFilterSelects();
   renderMap();
   renderList();
   renderPrintTable();
+  updateSyncLabel();
 }
 
 window.selectBase = function(id, scrollList) {
@@ -835,12 +1055,15 @@ window.selectBase = function(id, scrollList) {
   }
 };
 
-window.toggleDone = function(id) {
-  const b = bases.find(x => x.id === id);
+window.toggleDone = async function(id) {
+  const b = bases.find(x => String(x.id) === String(id));
   if (!b) return;
-  b.done = !b.done;
-  saveBases();
-  renderAll();
+  if (!getWorkerName()) {
+    pendingToggleAfterWorker = b.id;
+    openWorkerModal();
+    return;
+  }
+  await writeLog(b, !isDone(b));
 };
 
 function lookupAddress(lat, lon, cb) {
@@ -873,6 +1096,9 @@ function openModal(mode, data) {
   document.getElementById("mName").value = data.name || "";
   document.getElementById("mAddr").value = data.addr || "";
   document.getElementById("mMemo").value = data.memo || "";
+  const zSel = document.getElementById("zoneFilter");
+  document.getElementById("mZone").value = data.zone || (zSel && zSel.value) || "팽성B-1";
+  document.getElementById("mVehicle").value = data.vehicle || (mode === "add" ? getWorkerVehicle() : "");
   document.getElementById("mLat").value = data.lat;
   document.getElementById("mLon").value = data.lon;
   document.getElementById("mDeleteBtn").style.display = mode === "edit" ? "inline-flex" : "none";
@@ -898,6 +1124,8 @@ document.getElementById("mSaveBtn").onclick = () => {
   if (!name) { alert("거점명을 입력해 주세요."); return; }
   const addr = document.getElementById("mAddr").value.trim();
   const memo = document.getElementById("mMemo").value.trim();
+  const zone = document.getElementById("mZone").value.trim() || "팽성B-1";
+  const vehicle = document.getElementById("mVehicle").value.trim();
   const lat = parseFloat(document.getElementById("mLat").value);
   const lon = parseFloat(document.getElementById("mLon").value);
   if (isNaN(lat) || isNaN(lon)) { alert("좌표를 확인해 주세요."); return; }
@@ -907,7 +1135,7 @@ document.getElementById("mSaveBtn").onclick = () => {
     const idx = bases.findIndex(x => x.id === editingId);
     if (idx >= 0) {
       const b = bases[idx];
-      b.name = name; b.addr = addr; b.memo = memo; b.lat = lat; b.lon = lon;
+      b.name = name; b.addr = addr; b.memo = memo; b.zone = zone; b.vehicle = vehicle; b.lat = lat; b.lon = lon;
       if (!isNaN(targetOrderRaw)) {
         const clamped = Math.max(0, Math.min(bases.length - 1, targetOrderRaw - 1));
         bases.splice(idx, 1);
@@ -916,7 +1144,7 @@ document.getElementById("mSaveBtn").onclick = () => {
     }
   } else {
     const id = "custom-" + Date.now();
-    const newItem = { id, num: bases.length + 1, name, addr, memo, lat, lon, done: false };
+    const newItem = { id, num: bases.length + 1, name, addr, memo, zone, vehicle, lat, lon, done: false };
     const clamped = isNaN(targetOrderRaw) ? bases.length : Math.max(0, Math.min(bases.length, targetOrderRaw - 1));
     bases.splice(clamped, 0, newItem);
     selectedId = id;
@@ -928,14 +1156,68 @@ document.getElementById("mSaveBtn").onclick = () => {
 
 document.getElementById("mDeleteBtn").onclick = () => {
   if (!editingId) return;
-  if (!confirm("이 거점을 삭제할까요?")) return;
-  pendingDeleteIds.push(String(editingId));
-  bases = bases.filter(x => x.id !== editingId);
-  if (selectedId === editingId) selectedId = null;
-  saveBases();
+  const cur = bases.find(x => String(x.id) === String(editingId));
+  if (!cur) return;
+  if (!confirm(`거점 "${cur.name}" (#${cur.num})을 휴지통으로 이동할까요?\nDB 관리 → 🗑️ 휴지통에서 복구할 수 있습니다.`)) return;
   document.getElementById("modalBackdrop").classList.remove("open");
-  renderAll();
+  softDeleteBase(editingId);
 };
+
+async function softDeleteBase(id) {
+  const sid = String(id);
+  const b = bases.find(x => String(x.id) === sid);
+  if (!b) return;
+  const now = new Date().toISOString();
+  bases = bases.filter(x => String(x.id) !== sid);
+  trashedBases = [{ ...b, deleted_at: now }, ...trashedBases];
+  if (String(selectedId) === sid) selectedId = null;
+  if (isDbModalOpen()) dbSetStatus("휴지통으로 이동 ✓ " + stampNow());
+  saveBases();
+  renderAll();
+  if (isDbModalOpen()) renderDbTable();
+  try {
+    const { error } = await sb.from("haesung_bases").update({ deleted_at: now, updated_at: now }).eq("id", sid);
+    if (error) throw error;
+  } catch (e) {
+    console.warn("soft delete error", e);
+    if (isDbModalOpen()) dbSetStatus("삭제 실패: " + (e && e.message ? e.message : "연결 확인"), "var(--red)");
+  }
+}
+
+async function restoreBase(id) {
+  const sid = String(id);
+  const t = trashedBases.find(x => String(x.id) === sid);
+  if (!t) return;
+  try {
+    const { error } = await sb.from("haesung_bases").update({ deleted_at: null, updated_at: new Date().toISOString() }).eq("id", sid);
+    if (error) throw error;
+    const { deleted_at, ...rest } = t;
+    trashedBases = trashedBases.filter(x => String(x.id) !== sid);
+    bases.push({ ...rest, zone: rest.zone || "팽성B-1", vehicle: rest.vehicle || "" });
+    bases.sort((a, b) => (Number(a.num) || 0) - (Number(b.num) || 0));
+    saveBases();
+    renderAll();
+    if (isDbModalOpen()) { renderDbTable(); dbSetStatus("복구됨 ✓ " + stampNow()); }
+  } catch (e) {
+    console.warn("restore error", e);
+    if (isDbModalOpen()) dbSetStatus("복구 실패: " + (e && e.message ? e.message : "연결 확인"), "var(--red)");
+  }
+}
+
+async function purgeBase(id) {
+  const sid = String(id);
+  if (!confirm("이 거점을 DB에서 영구 삭제할까요? 되돌릴 수 없습니다.")) return;
+  try {
+    const { error } = await sb.from("haesung_bases").delete().eq("id", sid);
+    if (error) throw error;
+    trashedBases = trashedBases.filter(x => String(x.id) !== sid);
+    renderDbTable();
+    dbSetStatus("영구 삭제됨 ✓ " + stampNow());
+  } catch (e) {
+    console.warn("purge error", e);
+    dbSetStatus("영구 삭제 실패: " + (e && e.message ? e.message : "연결 확인"), "var(--red)");
+  }
+}
 
 function setAddBanner(on, text) {
   addPinMode = on;
@@ -1035,19 +1317,93 @@ document.getElementById("routeBtn").onclick = (e) => {
   renderMap();
 };
 
-document.getElementById("resetDoneBtn").onclick = () => {
-  if (!confirm("모든 거점의 수거완료 체크를 초기화할까요?")) return;
-  bases.forEach(b => b.done = false);
-  saveBases();
+document.getElementById("resetDoneBtn").onclick = async () => {
+  if (!confirm(`${workDate} 작업일의 모든 거점 수거완료 체크를 초기화할까요?\n(다른 날짜의 이력은 그대로 유지됩니다)`)) return;
+  logsMap = new Map();
   renderAll();
+  if (isDbModalOpen()) renderDbTable();
+  try {
+    const { error } = await sb.from("haesung_base_logs").delete().eq("work_date", workDate);
+    if (error) console.warn("reset logs error", error);
+  } catch (e) { console.warn("reset logs error", e); }
 };
 
 document.getElementById("exportBtn").onclick = () => {
-  const blob = new Blob([JSON.stringify(bases, null, 2)], { type: "application/json" });
+  const payload = { workDate, bases, logs: [...logsMap.values()] };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "haesung-paengseong-b1-bases.json";
+  a.download = `haesung-paengseong-b1-bases-${workDate}.json`;
   a.click();
+};
+
+// ===== 날짜 선택 · 작업자 설정 =====
+function updateDateUI() {
+  const inp = document.getElementById("workDateInput");
+  if (inp) inp.value = workDate;
+  const todayBtn = document.getElementById("todayDateBtn");
+  if (todayBtn) todayBtn.classList.toggle("active", workDate === localDateStr());
+}
+function setWorkDate(d) {
+  if (!d) return;
+  if (d === workDate) { updateDateUI(); return; }
+  workDate = d;
+  logsMap = new Map();
+  updateDateUI();
+  renderAll();
+  fetchLogs();
+}
+function shiftWorkDate(days) {
+  const [y, m, d] = workDate.split("-").map(Number);
+  const dt = new Date(y, (m || 1) - 1, (d || 1) + days);
+  setWorkDate(localDateStr(dt));
+}
+
+document.getElementById("workDateInput").onchange = (e) => setWorkDate(e.target.value);
+document.getElementById("prevDateBtn").onclick = () => shiftWorkDate(-1);
+document.getElementById("nextDateBtn").onclick = () => shiftWorkDate(1);
+document.getElementById("todayDateBtn").onclick = () => setWorkDate(localDateStr());
+document.getElementById("zoneFilter").onchange = renderAll;
+document.getElementById("vehicleFilter").onchange = renderAll;
+
+function updateWorkerUI() {
+  const btn = document.getElementById("workerBtn");
+  if (!btn) return;
+  const name = getWorkerName();
+  const veh = getWorkerVehicle();
+  if (name) {
+    btn.textContent = `👤 ${name}${veh ? " · " + veh : ""}`;
+    btn.classList.remove("unset");
+  } else {
+    btn.textContent = "👤 작업자 설정";
+    btn.classList.add("unset");
+  }
+}
+function openWorkerModal() {
+  document.getElementById("wName").value = getWorkerName();
+  document.getElementById("wVehicle").value = getWorkerVehicle();
+  document.getElementById("workerBackdrop").classList.add("open");
+  setTimeout(() => { try { document.getElementById("wName").focus(); } catch (e) {} }, 60);
+}
+function closeWorkerModal() {
+  document.getElementById("workerBackdrop").classList.remove("open");
+  pendingToggleAfterWorker = null;
+}
+document.getElementById("workerBtn").onclick = openWorkerModal;
+document.getElementById("wCancelBtn").onclick = closeWorkerModal;
+document.getElementById("wSaveBtn").onclick = async () => {
+  const name = document.getElementById("wName").value.trim();
+  if (!name) { alert("작업자 이름을 입력해 주세요."); return; }
+  localStorage.setItem(WORKER_NAME_KEY, name);
+  localStorage.setItem(WORKER_VEHICLE_KEY, document.getElementById("wVehicle").value.trim());
+  updateWorkerUI();
+  document.getElementById("workerBackdrop").classList.remove("open");
+  const pid = pendingToggleAfterWorker;
+  pendingToggleAfterWorker = null;
+  if (pid) {
+    const b = bases.find(x => String(x.id) === String(pid));
+    if (b) await writeLog(b, !isDone(b));
+  }
 };
 
 document.getElementById("searchInput").oninput = renderList;
@@ -1130,30 +1486,89 @@ function scheduleSave() {
   }, 500);
 }
 
+function formatFullDateTime(ts) {
+  if (!ts) return "";
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
 function renderDbTable() {
   const tbody = document.getElementById("dbTableBody");
-  if (!tbody) return;
-  const doneCount = bases.filter(b => b.done).length;
-  document.getElementById("dbSub").textContent = `전체 ${bases.length}곳 · 완료 ${doneCount}곳 · 표에서 순번·거점명·주소·메모·수거상태를 고치면 공용 DB에 자동 저장됩니다`;
-  if (!bases.length) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">거점이 없습니다. '＋ 새 거점 행 추가'를 눌러 보세요.</td></tr>`;
+  const thead = document.getElementById("dbTableHead");
+  if (!tbody || !thead) return;
+  const trashBtn = document.getElementById("dbTrashBtn");
+  const banner = document.getElementById("dbTrashBanner");
+  if (trashBtn) {
+    trashBtn.classList.toggle("danger", dbTrashMode);
+    trashBtn.textContent = `🗑️ 휴지통 (${trashedBases.length})` + (dbTrashMode ? " · 보는 중" : "");
+  }
+  if (banner) banner.style.display = dbTrashMode ? "block" : "none";
+
+  if (dbTrashMode) {
+    document.getElementById("dbSub").textContent = `🗑️ 휴지통 · ${trashedBases.length}곳 · 복구하면 원래 순번 자리로 돌아가고, 영구 삭제는 되돌릴 수 없습니다`;
+    thead.innerHTML = `<tr>
+      <th style="width:56px;">원순번</th><th style="width:170px;">거점명</th><th>주소</th>
+      <th style="width:96px;">구역</th><th style="width:90px;">차량</th>
+      <th style="width:160px;">삭제일시</th><th style="width:156px;">관리</th></tr>`;
+    if (!trashedBases.length) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">휴지통이 비어 있습니다.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = trashedBases.map(b => `
+      <tr data-tid="${esc(String(b.id))}">
+        <td style="text-align:center;">${b.num || ""}</td>
+        <td>${esc(b.name)}</td>
+        <td>${esc(b.addr || "")}</td>
+        <td>${esc(b.zone || "팽성B-1")}</td>
+        <td>${esc(b.vehicle || "")}</td>
+        <td class="db-coord">${esc(formatFullDateTime(b.deleted_at))}</td>
+        <td style="white-space:nowrap;">
+          <button type="button" class="mini-btn" style="color:var(--green);border-color:#bbf7d0;background:#f0fdf4;" data-trestore="${esc(String(b.id))}">↩ 복구</button>
+          <button type="button" class="mini-btn" style="color:var(--red);border-color:#fecaca;background:#fef2f2;" data-tpurge="${esc(String(b.id))}">영구 삭제</button>
+        </td>
+      </tr>`).join("");
     return;
   }
-  tbody.innerHTML = bases.map((b, idx) => `
+
+  const doneCount = doneCountNow();
+  document.getElementById("dbSub").textContent = `작업일 ${workDate} · 전체 ${bases.length}곳 · 완료 ${doneCount}곳 · 표에서 순번·거점명·주소·메모·구역·차량·수거상태를 고치면 공용 DB에 자동 저장됩니다`;
+  thead.innerHTML = `<tr>
+    <th style="width:56px;">순번</th>
+    <th style="width:160px;">거점명</th>
+    <th>주소</th>
+    <th style="width:150px;">메모</th>
+    <th style="width:96px;">구역</th>
+    <th style="width:90px;">차량</th>
+    <th style="width:104px;">수거상태</th>
+    <th style="width:118px;">완료자·시간</th>
+    <th style="width:136px;">좌표(위도, 경도)</th>
+    <th style="width:62px;">관리</th>
+  </tr>`;
+  if (!bases.length) {
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:24px;">거점이 없습니다. '＋ 새 거점 행 추가'를 눌러 보세요.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = bases.map((b, idx) => {
+    const dn = isDone(b);
+    return `
     <tr data-bid="${esc(String(b.id))}">
       <td><input class="db-input num" type="number" min="1" max="${bases.length}" step="1" data-bfield="num" value="${idx + 1}"></td>
       <td><input class="db-input" data-bfield="name" value="${esc(b.name)}"></td>
       <td><input class="db-input" data-bfield="addr" value="${esc(b.addr || "")}" placeholder="주소"></td>
       <td><input class="db-input" data-bfield="memo" value="${esc(b.memo || "")}" placeholder="메모"></td>
+      <td><input class="db-input" data-bfield="zone" value="${esc(b.zone || "팽성B-1")}" list="zoneList" placeholder="구역"></td>
+      <td><input class="db-input" data-bfield="vehicle" value="${esc(b.vehicle || "")}" list="vehicleList" placeholder="차량"></td>
       <td>
         <select class="db-select" data-bfield="done">
-          <option value="0"${b.done ? "" : " selected"}>○ 미수거</option>
-          <option value="1"${b.done ? " selected" : ""}>✓ 수거완료</option>
+          <option value="0"${dn ? "" : " selected"}>○ 미수거</option>
+          <option value="1"${dn ? " selected" : ""}>✓ 수거완료</option>
         </select>
       </td>
+      <td class="db-coord">${esc(doneMetaText(b) || "-")}</td>
       <td class="db-coord">${Number(b.lat).toFixed(6)}, ${Number(b.lon).toFixed(6)}</td>
       <td><button type="button" class="mini-btn" style="color:var(--red);border-color:#fecaca;background:#fef2f2;" data-bdel="${esc(String(b.id))}">삭제</button></td>
-    </tr>`).join("");
+    </tr>`;
+  }).join("");
 }
 
 function openDbModal() {
@@ -1172,13 +1587,20 @@ function closeDbModal() {
 
 document.getElementById("dbManageBtn").onclick = openDbModal;
 document.getElementById("dbCloseBtn").onclick = closeDbModal;
+document.getElementById("dbTrashBtn").onclick = () => {
+  dbTrashMode = !dbTrashMode;
+  dbSetStatus("");
+  renderDbTable();
+};
 
 document.getElementById("dbAddRowBtn").onclick = () => {
+  if (dbTrashMode) { dbTrashMode = false; }
   const center = map.getCenter();
   const lat = Number(center.getLat().toFixed(7));
   const lon = Number(center.getLng().toFixed(7));
   const id = "custom-" + Date.now();
-  const newItem = { id, num: bases.length + 1, name: "새 거점", addr: "", memo: "", lat, lon, done: false };
+  const zSel = document.getElementById("zoneFilter");
+  const newItem = { id, num: bases.length + 1, name: "새 거점", addr: "", memo: "", zone: (zSel && zSel.value) || "팽성B-1", vehicle: getWorkerVehicle(), lat, lon, done: false };
   bases.push(newItem);
   scheduleSave();
   renderAll();
@@ -1211,11 +1633,13 @@ document.getElementById("dbTableBody").addEventListener("change", (e) => {
   const b = bases.find(x => String(x.id) === id);
   if (!b || !field) return;
   if (field === "done") {
-    b.done = e.target.value === "1";
-    renderMap();
-    renderList();
-    renderPrintTable();
-    scheduleSave();
+    if (e.target.value === "1" && !getWorkerName()) {
+      pendingToggleAfterWorker = b.id;
+      openWorkerModal();
+      e.target.value = "0";
+      return;
+    }
+    writeLog(b, e.target.value === "1");
     return;
   }
   if (field === "num") {
@@ -1226,34 +1650,28 @@ document.getElementById("dbTableBody").addEventListener("change", (e) => {
       bases.splice(target - 1, 0, b);
     }
     bases.forEach((x, i) => { x.num = i + 1; });
-    renderMap();
-    renderList();
-    renderPrintTable();
+    renderAll();
     scheduleSave();
     renderDbTable();
     return;
   }
-  b[field] = e.target.value;
-  renderMap();
-  renderList();
-  renderPrintTable();
+  b[field] = field === "zone" ? (e.target.value.trim() || "팽성B-1") : e.target.value;
+  renderAll();
   scheduleSave();
 });
 
 document.getElementById("dbTableBody").addEventListener("click", (e) => {
+  const restoreBtn = e.target.closest("[data-trestore]");
+  if (restoreBtn) { restoreBase(restoreBtn.dataset.trestore); return; }
+  const purgeBtn = e.target.closest("[data-tpurge]");
+  if (purgeBtn) { purgeBase(purgeBtn.dataset.tpurge); return; }
   const btn = e.target.closest("[data-bdel]");
   if (!btn) return;
   const id = btn.dataset.bdel;
   const b = bases.find(x => String(x.id) === id);
   if (!b) return;
-  if (!confirm(`거점 "${b.name}" (#${b.num})을 공용 DB에서 삭제할까요?`)) return;
-  pendingDeleteIds.push(String(id));
-  bases = bases.filter(x => String(x.id) !== id);
-  if (selectedId === id) selectedId = null;
-  saveBases();
-  renderAll();
-  renderDbTable();
-  dbSetStatus("삭제됨 ✓ " + stampNow());
+  if (!confirm(`거점 "${b.name}" (#${b.num})을 휴지통으로 이동할까요?\nDB 관리 → 🗑️ 휴지통에서 복구할 수 있습니다.`)) return;
+  softDeleteBase(id);
 });
 
 // --- CSV 유틸 ---
@@ -1303,11 +1721,17 @@ function downloadText(filename, text) {
 }
 
 function exportBasesCsv() {
-  const rows = [["순번", "거점명", "주소", "메모", "수거상태", "위도", "경도", "ID"]];
-  bases.forEach((b, i) => rows.push([
-    i + 1, b.name, b.addr || "", b.memo || "", b.done ? "수거완료" : "미수거", b.lat, b.lon, b.id
-  ]));
-  downloadText(`해성_거점_팽성B1_${dateStamp()}.csv`, toCsv(rows));
+  const rows = [["순번", "거점명", "주소", "메모", "구역", "차량", "수거상태", "완료자", "완료시간", "위도", "경도", "ID"]];
+  bases.forEach((b, i) => {
+    const l = logFor(b);
+    const dn = isDone(b);
+    rows.push([
+      i + 1, b.name, b.addr || "", b.memo || "", b.zone || "팽성B-1", b.vehicle || "",
+      dn ? "수거완료" : "미수거", dn && l ? (l.worker_name || "") : "", dn && l ? fmtHHMM(l.checked_at) : "",
+      b.lat, b.lon, b.id
+    ]);
+  });
+  downloadText(`해성_거점_팽성B1_${workDate}.csv`, toCsv(rows));
   dbSetStatus("CSV 내보내기 완료 ✓");
 }
 
@@ -1322,6 +1746,8 @@ async function importBasesCsv(file) {
     const iName = findCol("거점명", "이름", "name");
     const iAddr = findCol("주소", "addr", "address");
     const iMemo = findCol("메모", "memo", "비고");
+    const iZone = findCol("구역", "zone");
+    const iVehicle = findCol("차량", "vehicle", "car");
     const iDone = findCol("수거상태", "상태", "done", "수거");
     const iLat = findCol("위도", "lat", "latitude");
     const iLon = findCol("경도", "lng", "lon", "longitude");
@@ -1332,6 +1758,7 @@ async function importBasesCsv(file) {
     const byName = new Map(bases.map(b => [b.name.trim(), b]));
     let added = 0, updated = 0;
     const changed = [];
+    const doneChanges = new Map();
     for (let r = 1; r < rows.length; r++) {
       const row = rows[r];
       const name = (row[iName] || "").trim();
@@ -1342,7 +1769,9 @@ async function importBasesCsv(file) {
         b.name = name;
         if (iAddr >= 0) b.addr = (row[iAddr] || "").trim();
         if (iMemo >= 0) b.memo = (row[iMemo] || "").trim();
-        if (iDone >= 0) b.done = parseDone(row[iDone]);
+        if (iZone >= 0) b.zone = (row[iZone] || "").trim() || "팽성B-1";
+        if (iVehicle >= 0) b.vehicle = (row[iVehicle] || "").trim();
+        if (iDone >= 0) doneChanges.set(String(b.id), parseDone(row[iDone]));
         const la = iLat >= 0 ? parseFloat(row[iLat]) : NaN;
         const lo = iLon >= 0 ? parseFloat(row[iLon]) : NaN;
         if (!isNaN(la)) b.lat = la;
@@ -1359,15 +1788,18 @@ async function importBasesCsv(file) {
           name,
           addr: iAddr >= 0 ? (row[iAddr] || "").trim() : "",
           memo: iMemo >= 0 ? (row[iMemo] || "").trim() : "",
+          zone: iZone >= 0 ? ((row[iZone] || "").trim() || "팽성B-1") : "팽성B-1",
+          vehicle: iVehicle >= 0 ? (row[iVehicle] || "").trim() : "",
           lat: isNaN(la) ? Number(center.getLat().toFixed(7)) : la,
           lon: isNaN(lo) ? Number(center.getLng().toFixed(7)) : lo,
-          done: iDone >= 0 ? parseDone(row[iDone]) : false
+          done: false
         };
         bases.push(nb);
         byId.set(String(nb.id), nb);
         byName.set(nb.name, nb);
         changed.push(nb);
         added++;
+        if (iDone >= 0) doneChanges.set(String(nb.id), parseDone(row[iDone]));
       }
     }
     if (!changed.length) { alert("가져올 거점 행이 없습니다."); return; }
@@ -1392,6 +1824,14 @@ async function importBasesCsv(file) {
     }
     bases.forEach((b, i) => { b.num = i + 1; });
     saveBases();
+    if (doneChanges.size) {
+      const pairs = [];
+      doneChanges.forEach((val, id) => {
+        const b = bases.find(x => String(x.id) === id);
+        if (b) pairs.push([b, val]);
+      });
+      await upsertLogsBatch(pairs);
+    }
     renderAll();
     renderDbTable();
     dbSetStatus(`CSV 반영 ✓ ${updated}곳 업데이트 · ${added}곳 추가`);
@@ -1408,9 +1848,12 @@ document.getElementById("dbImportCsvInput").onchange = (e) => {
   e.target.value = "";
 };
 
+updateDateUI();
+updateWorkerUI();
 renderAll();
 fitAllBounds();
 fetchFromDb(true);
+fetchLogs();
 fillMissingAddresses();
 </script>
 </body>
