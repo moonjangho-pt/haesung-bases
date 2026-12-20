@@ -298,14 +298,21 @@ body {
   background: #f1f5f9;
   font-weight: 800;
 }
+@page { size: A4 landscape; margin: 5mm; }
 @media print {
-  body { background: #fff; }
+  html, body { background: #fff; margin: 0; padding: 0; width: 100%; }
   .no-print { display: none !important; }
   .print-only { display: block !important; }
-  .wrap { max-width: 100%; padding: 0; gap: 10px; }
+  .wrap { max-width: 100%; width: 100%; padding: 0; margin: 0; gap: 0; }
   .card { border: none; border-radius: 0; }
+  #mapCard {
+    width: 100%;
+    page-break-after: always;
+    break-after: page;
+  }
   .map-box {
-    height: 135mm !important;
+    width: 100% !important;
+    height: 185mm !important;
     border: 1px solid #94a3b8;
     break-inside: avoid;
   }
@@ -314,10 +321,10 @@ body {
     justify-content: space-between;
     align-items: baseline;
     border-bottom: 2px solid #111827;
-    padding-bottom: 6px;
-    margin-bottom: 8px;
+    padding-bottom: 4px;
+    margin-bottom: 5px;
   }
-  .print-header h1 { margin: 0; font-size: 17px; }
+  .print-header h1 { margin: 0; font-size: 15px; }
   .print-header .meta { font-size: 11px; color: #475569; }
   .print-table thead { display: table-header-group; }
   .print-table tr { break-inside: avoid; }
@@ -343,8 +350,8 @@ body {
     <div class="meta" id="printMeta"></div>
   </div>
 
-  <section class="card">
-    <div class="map-box">
+  <section class="card" id="mapCard">
+    <div class="map-box" id="mapBox">
       <div id="map"></div>
       <div id="addBanner" class="no-print" style="display:none;position:absolute;left:10px;right:10px;bottom:10px;z-index:25;background:rgba(17,24,39,0.92);color:#fff;padding:10px 12px;border-radius:12px;font-size:13px;align-items:center;justify-content:space-between;gap:8px;">
         <span id="addBannerText">지도를 탭해서 위치를 찍으세요</span>
@@ -866,14 +873,27 @@ document.getElementById("sortBtn").onclick = (e) => {
   renderList();
 };
 
-document.getElementById("printBtn").onclick = () => {
-  fitAllBounds();
-  renderPrintTable();
+function restoreMapAfterPrint() {
+  const mapBox = document.getElementById("mapBox");
+  mapBox.style.width = "";
+  mapBox.style.height = "";
   setTimeout(() => {
     map.relayout();
     fitAllBounds();
-    setTimeout(() => window.print(), 350);
-  }, 250);
+  }, 150);
+}
+window.addEventListener("afterprint", restoreMapAfterPrint);
+
+document.getElementById("printBtn").onclick = () => {
+  const mapBox = document.getElementById("mapBox");
+  renderPrintTable();
+  mapBox.style.width = "1080px";
+  mapBox.style.height = "700px";
+  map.relayout();
+  fitAllBounds();
+  setTimeout(() => {
+    window.print();
+  }, 500);
 };
 
 renderAll();
