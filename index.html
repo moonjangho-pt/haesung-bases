@@ -285,30 +285,31 @@ body {
 .print-only { display: none; }
 .print-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: 9.5px;
+  line-height: 1.25;
 }
 .print-table th, .print-table td {
   border: 1px solid #cbd5e1;
-  padding: 5px 7px;
+  padding: 3px 5px;
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .print-table th {
   background: #f1f5f9;
   font-weight: 800;
 }
 @page { size: A4 landscape; margin: 5mm; }
-@page mapPage { size: A4 landscape; margin: 5mm; }
 @media print {
-  @page { size: A4 landscape; margin: 5mm; }
   html, body { background: #fff; margin: 0; padding: 0; width: 100%; }
   .no-print { display: none !important; }
   .print-only { display: block !important; }
   .wrap { max-width: 100%; width: 100%; padding: 0; margin: 0; gap: 0; display: block; }
-  .card { border: none; border-radius: 0; padding: 0; margin: 0; }
+  .card { border: none; border-radius: 0; padding: 0; margin: 0; overflow: visible !important; }
   #mapCard {
-    page: mapPage;
     width: 100%;
     height: 196mm;
     display: flex;
@@ -328,14 +329,14 @@ body {
     justify-content: space-between;
     align-items: baseline;
     border-bottom: 2px solid #111827;
-    padding-bottom: 4px;
-    margin-bottom: 5px;
+    padding-bottom: 3px;
+    margin-bottom: 4px;
     flex-shrink: 0;
   }
-  .print-header h1 { margin: 0; font-size: 15px; }
-  .print-header .meta { font-size: 11px; color: #475569; }
+  .print-header h1 { margin: 0; font-size: 14px; }
+  .print-header .meta { font-size: 10px; color: #475569; }
   .print-table thead { display: table-header-group; }
-  .print-table tr { break-inside: avoid; }
+  .print-table tr { break-inside: avoid; page-break-inside: avoid; }
 }
 </style>
 </head>
@@ -400,12 +401,12 @@ body {
     <table class="print-table">
       <thead>
         <tr>
-          <th style="width:36px;">번호</th>
-          <th style="width:150px;">거점명</th>
-          <th>주소</th>
-          <th style="width:140px;">현장 메모</th>
-          <th style="width:58px;">상태</th>
-          <th style="width:70px;">비고</th>
+          <th style="width:4%;text-align:center;">번호</th>
+          <th style="width:22%;">거점명</th>
+          <th style="width:36%;">주소</th>
+          <th style="width:20%;">현장 메모</th>
+          <th style="width:9%;text-align:center;">상태</th>
+          <th style="width:9%;">비고</th>
         </tr>
       </thead>
       <tbody id="printTableBody"></tbody>
