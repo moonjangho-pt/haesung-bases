@@ -456,7 +456,14 @@ body {
 </div>
 
 <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=1183177d3ba7dfb265ce5241f316ae70&libraries=services"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const SB_URL = "https://ctvyeajurxshydtytwrt.supabase.co";
+const SB_KEY = "sb_publishable_khSSxhOQ3HsBpVgiQHZBDw_Q86xmrr0";
+const sb = window.supabase.createClient(SB_URL, SB_KEY);
+let dbReady = false;
+let syncing = false;
+let pendingDeleteIds = [];
 const DEFAULT_BASES = [{"id": "1038974055", "num": 1, "name": "팽성보건지소", "addr": "경기도 평택시 팽성읍 팽성남산4길 6", "memo": "", "lat": 36.9579351, "lon": 127.0600939, "done": false}, {"id": "1038975165", "num": 2, "name": "돈갓돈가스", "addr": "", "memo": "", "lat": 36.9601132, "lon": 127.0580205, "done": false}, {"id": "1038979304", "num": 3, "name": "그린스타빌", "addr": "", "memo": "", "lat": 36.9607198, "lon": 127.0558157, "done": false}, {"id": "1038979534", "num": 4, "name": "아름헤어", "addr": "", "memo": "", "lat": 36.9597904, "lon": 127.0545394, "done": false}, {"id": "1038980137", "num": 5, "name": "안정공원옆거점", "addr": "경기도 평택시 팽성읍 안정순환로267번길 42", "memo": "", "lat": 36.959395, "lon": 127.052253, "done": false}, {"id": "1038980760", "num": 6, "name": "서경아파트", "addr": "경기도 평택시 팽성읍 안정로58번길 36", "memo": "", "lat": 36.9608947, "lon": 127.0516028, "done": false}, {"id": "1038981352", "num": 7, "name": "신경파크", "addr": "경기도 평택시 팽성읍 안정로58번길 40", "memo": "", "lat": 36.9611146, "lon": 127.0516029, "done": false}, {"id": "1038982367", "num": 8, "name": "유엔빌라", "addr": "", "memo": "", "lat": 36.9609777, "lon": 127.0512615, "done": false}, {"id": "1038983412", "num": 9, "name": "유신빌라앞거점", "addr": "경기도 평택시 팽성읍 안정순환로263번길 68", "memo": "", "lat": 36.9627327, "lon": 127.0521071, "done": false}, {"id": "1038984248", "num": 10, "name": "그린타운앞거점", "addr": "", "memo": "", "lat": 36.963154, "lon": 127.0530641, "done": false}, {"id": "1038985085", "num": 11, "name": "영동아파트", "addr": "경기도 평택시 팽성읍 동서촌로 10", "memo": "", "lat": 36.9631897, "lon": 127.0536929, "done": false}, {"id": "1038986376", "num": 12, "name": "연탄집건너거점", "addr": "", "memo": "연탄집앞거점", "lat": 36.9616126, "lon": 127.0501255, "done": false}, {"id": "1038988061", "num": 13, "name": "육미제당앞거점", "addr": "", "memo": "", "lat": 36.9600852, "lon": 127.048027, "done": false}, {"id": "1038988676", "num": 14, "name": "하워드호텔 지나서거점", "addr": "", "memo": "", "lat": 36.9591378, "lon": 127.0467778, "done": false}, {"id": "1038990703", "num": 15, "name": "송화주공옆거점", "addr": "", "memo": "", "lat": 36.9578254, "lon": 127.0477606, "done": false}, {"id": "1038991315", "num": 16, "name": "송화주공뒤거점", "addr": "", "memo": "", "lat": 36.9570932, "lon": 127.0489683, "done": false}, {"id": "1038992414", "num": 17, "name": "대성주택거점", "addr": "", "memo": "", "lat": 36.9585413, "lon": 127.0509769, "done": false}, {"id": "1038992643", "num": 18, "name": "송화빌라거점", "addr": "", "memo": "", "lat": 36.9587647, "lon": 127.0512151, "done": false}, {"id": "1038994558", "num": 19, "name": "송화떡집중간거점", "addr": "", "memo": "", "lat": 36.9574635, "lon": 127.0512142, "done": false}, {"id": "1038995212", "num": 20, "name": "송화떡집전우측거점", "addr": "", "memo": "", "lat": 36.9562532, "lon": 127.0494304, "done": false}, {"id": "1038995848", "num": 21, "name": "송화떡집대로우회전거점", "addr": "", "memo": "", "lat": 36.9556302, "lon": 127.0482129, "done": false}, {"id": "1038997571", "num": 22, "name": "공영주차장옆거점", "addr": "", "memo": "", "lat": 36.9568925, "lon": 127.046233, "done": false}, {"id": "1038997803", "num": 23, "name": "주공입구거점", "addr": "", "memo": "", "lat": 36.9572562, "lon": 127.0469473, "done": false}, {"id": "1038999009", "num": 24, "name": "두레식당전클린존", "addr": "", "memo": "", "lat": 36.9546276, "lon": 127.0495416, "done": false}, {"id": "1039000657", "num": 25, "name": "월드빌앞 거점", "addr": "", "memo": "", "lat": 36.954757, "lon": 127.0504803, "done": false}, {"id": "1039001553", "num": 26, "name": "대동자동차지나거점", "addr": "", "memo": "", "lat": 36.9528856, "lon": 127.0521498, "done": false}, {"id": "1039002967", "num": 27, "name": "화이트캐슬(2)", "addr": "", "memo": "", "lat": 36.9514582, "lon": 127.0523868, "done": false}, {"id": "1039003533", "num": 28, "name": "화이트캐슬앞정류장", "addr": "", "memo": "", "lat": 36.951613, "lon": 127.0527821, "done": false}, {"id": "1039004104", "num": 29, "name": "캐슬뷔페확인", "addr": "경기도 평택시 팽성읍 팽성남산5길 3", "memo": "", "lat": 36.9505208, "lon": 127.0528487, "done": false}, {"id": "1039004919", "num": 30, "name": "이글빌앞거점", "addr": "", "memo": "", "lat": 36.9508178, "lon": 127.0494628, "done": false}, {"id": "1039006940", "num": 31, "name": "웨스턴빌", "addr": "", "memo": "", "lat": 36.9517189, "lon": 127.0495218, "done": false}, {"id": "1039007046", "num": 32, "name": "바니빌리지", "addr": "", "memo": "", "lat": 36.952245, "lon": 127.0497601, "done": false}, {"id": "1039007854", "num": 33, "name": "해오름빌앞", "addr": "", "memo": "", "lat": 36.9513877, "lon": 127.0485515, "done": false}, {"id": "1039008773", "num": 34, "name": "성영포유거점", "addr": "", "memo": "", "lat": 36.9523826, "lon": 127.0481704, "done": false}, {"id": "1039009656", "num": 35, "name": "아델빌리지앞거점", "addr": "", "memo": "", "lat": 36.9521599, "lon": 127.0464906, "done": false}, {"id": "1039010044", "num": 36, "name": "송화2리 마을회관크린존", "addr": "", "memo": "", "lat": 36.9523978, "lon": 127.0462123, "done": false}, {"id": "1039011725", "num": 37, "name": "유엔빌리지앞거점", "addr": "", "memo": "", "lat": 36.9485959, "lon": 127.0445305, "done": false}, {"id": "1039013670", "num": 38, "name": "렌탈하우스거점", "addr": "", "memo": "", "lat": 36.947202, "lon": 127.0417275, "done": false}, {"id": "1039015207", "num": 39, "name": "자동차매매단지", "addr": "", "memo": "", "lat": 36.9445196, "lon": 127.0439084, "done": false}, {"id": "1039016239", "num": 40, "name": "히어로타운", "addr": "", "memo": "", "lat": 36.9460007, "lon": 127.0446323, "done": false}, {"id": "1039018025", "num": 41, "name": "송화링컨타운", "addr": "", "memo": "", "lat": 36.9430616, "lon": 127.0487079, "done": false}, {"id": "1039020700", "num": 42, "name": "송화1리마을회관", "addr": "", "memo": "", "lat": 36.9474052, "lon": 127.0476688, "done": false}, {"id": "1039021456", "num": 43, "name": "동산약국앞", "addr": "", "memo": "", "lat": 36.9452986, "lon": 127.0516865, "done": false}, {"id": "1039023125", "num": 44, "name": "스카라이용원앞크린존", "addr": "", "memo": "스카라이용원앞크린존", "lat": 36.9443142, "lon": 127.0526334, "done": false}, {"id": "1039024274", "num": 45, "name": "힐탑거점", "addr": "", "memo": "", "lat": 36.9416042, "lon": 127.0515628, "done": false}, {"id": "1039025009", "num": 46, "name": "갤럭시빌거점", "addr": "", "memo": "", "lat": 36.9431179, "lon": 127.0519276, "done": false}, {"id": "1039027311", "num": 47, "name": "타임리스앞", "addr": "", "memo": "", "lat": 36.946181, "lon": 127.0532185, "done": false}, {"id": "1039029591", "num": 48, "name": "행복마을거점", "addr": "", "memo": "", "lat": 36.9546609, "lon": 127.0628848, "done": false}, {"id": "1039031411", "num": 49, "name": "행복마을거점2", "addr": "", "memo": "", "lat": 36.9537159, "lon": 127.0642403, "done": false}, {"id": "1039058667", "num": 50, "name": "충전소", "addr": "", "memo": "", "lat": 36.9547525, "lon": 127.0601542, "done": false}, {"id": "1039058761", "num": 51, "name": "스티벅스", "addr": "", "memo": "", "lat": 36.9548788, "lon": 127.0597546, "done": false}, {"id": "1039543482", "num": 52, "name": "송화3리마을회관", "addr": "", "memo": "", "lat": 36.9546128, "lon": 127.0503814, "done": false}, {"id": "1039543602", "num": 53, "name": "한스빌", "addr": "", "memo": "", "lat": 36.954966, "lon": 127.0506422, "done": false}, {"id": "1039545691", "num": 54, "name": "화이트캐슬안쪽", "addr": "", "memo": "", "lat": 36.9514946, "lon": 127.0514437, "done": false}, {"id": "1039549887", "num": 55, "name": "성우주택", "addr": "경기도 평택시 팽성읍 송화2길 212", "memo": "", "lat": 36.9443932, "lon": 127.0444382, "done": false}, {"id": "1042189175", "num": 56, "name": "송화빌옆거점", "addr": "", "memo": "", "lat": 36.9596298, "lon": 127.0511123, "done": false}, {"id": "1043986449", "num": 57, "name": "리더스타운앞", "addr": "", "memo": "", "lat": 36.9541734, "lon": 127.0496671, "done": false}, {"id": "1043987087", "num": 58, "name": "정문앞 주차장", "addr": "", "memo": "", "lat": 36.9573542, "lon": 127.0451868, "done": false}, {"id": "1044554972", "num": 59, "name": "세차장앞", "addr": "", "memo": "", "lat": 36.9580246, "lon": 127.0456502, "done": false}, {"id": "1044555440", "num": 60, "name": "아메리카부동산", "addr": "", "memo": "", "lat": 36.9582553, "lon": 127.0454887, "done": false}, {"id": "1044558623", "num": 61, "name": "노걸대감자탕", "addr": "", "memo": "", "lat": 36.9604599, "lon": 127.0485261, "done": false}, {"id": "1045196519", "num": 62, "name": "옛날짜장", "addr": "", "memo": "", "lat": 36.9607625, "lon": 127.0488808, "done": false}, {"id": "1046397400", "num": 63, "name": "팽성공원옆 거점", "addr": "", "memo": "", "lat": 36.9597066, "lon": 127.0483998, "done": false}, {"id": "1046403103", "num": 64, "name": "31빌리지앞개집", "addr": "", "memo": "", "lat": 36.9471613, "lon": 127.05317, "done": false}, {"id": "1046403312", "num": 65, "name": "샤인빌리지문전수거", "addr": "", "memo": "", "lat": 36.9463572, "lon": 127.0541661, "done": false}, {"id": "1046807089", "num": 66, "name": "귀빈예식장", "addr": "", "memo": "", "lat": 36.95589, "lon": 127.0474989, "done": false}, {"id": "1047759000", "num": 67, "name": "사우스빌", "addr": "경기도 평택시 팽성읍 송화1길 69-3", "memo": "", "lat": 36.9474568, "lon": 127.0447364, "done": false}, {"id": "1049885060", "num": 68, "name": "노블하우스", "addr": "", "memo": "", "lat": 36.9532382, "lon": 127.0535512, "done": false}, {"id": "1051193575", "num": 69, "name": "보스톤빌리지", "addr": "", "memo": "", "lat": 36.9455139, "lon": 127.0538961, "done": false}, {"id": "1053699552", "num": 70, "name": "캐슬뷔페 안쪽빌라", "addr": "경기도 평택시 팽성읍 팽성남산5길 17", "memo": "", "lat": 36.9512014, "lon": 127.0542728, "done": false}, {"id": "1060244471", "num": 71, "name": "포시즌빌", "addr": "", "memo": "", "lat": 36.9477385, "lon": 127.0434028, "done": false}, {"id": "1065297764", "num": 72, "name": "오거리거점", "addr": "", "memo": "", "lat": 36.9576372, "lon": 127.0496469, "done": false}, {"id": "1073954503", "num": 73, "name": "예스치과", "addr": "", "memo": "", "lat": 36.9607659, "lon": 127.0492581, "done": false}, {"id": "1074662488", "num": 74, "name": "스마트하우징", "addr": "경기도 평택시 팽성읍 사거리길 56-27", "memo": "", "lat": 36.9470598, "lon": 127.0545797, "done": false}];
 const STORE_KEY = "hs_paengseong_b1_bases_v1";
 
@@ -483,7 +490,79 @@ let editingId = null;
 function saveBases() {
   bases.forEach((b, i) => b.num = i + 1);
   localStorage.setItem(STORE_KEY, JSON.stringify(bases));
+  syncToDb();
 }
+
+async function syncToDb() {
+  if (syncing) return;
+  syncing = true;
+  try {
+    if (pendingDeleteIds.length) {
+      const del = pendingDeleteIds.splice(0);
+      await sb.from("haesung_bases").delete().in("id", del);
+    }
+    const rows = bases.map(b => ({
+      id: String(b.id),
+      num: b.num,
+      name: b.name,
+      addr: b.addr || "",
+      lat: Number(b.lat),
+      lng: Number(b.lon),
+      memo: b.memo || "",
+      done: !!b.done,
+      updated_at: new Date().toISOString()
+    }));
+    if (rows.length) {
+      await sb.from("haesung_bases").upsert(rows, { onConflict: "id" });
+    }
+    dbReady = true;
+    updateSyncLabel();
+  } catch (e) {
+    console.warn("sync error", e);
+  } finally {
+    syncing = false;
+  }
+}
+
+function updateSyncLabel() {
+  const el = document.getElementById("topSub");
+  if (el) {
+    el.textContent = `팽성B-1 · 전체 ${bases.length}곳` + (dbReady ? " · 공용DB 실시간" : " · 오프라인 저장");
+  }
+}
+
+async function fetchFromDb(fit) {
+  try {
+    const { data, error } = await sb.from("haesung_bases").select("*").order("num", { ascending: true });
+    if (!error && Array.isArray(data) && data.length > 0) {
+      bases = data.map((r, i) => ({
+        id: r.id,
+        num: r.num || (i + 1),
+        name: r.name,
+        addr: r.addr || "",
+        memo: r.memo || "",
+        lat: r.lat,
+        lon: r.lng,
+        done: !!r.done
+      }));
+      localStorage.setItem(STORE_KEY, JSON.stringify(bases));
+      dbReady = true;
+      renderAll();
+      updateSyncLabel();
+      if (fit) fitAllBounds();
+    }
+  } catch (e) {
+    console.warn("fetch error", e);
+  }
+}
+
+let rtTimer = null;
+sb.channel("haesung_bases_rt")
+  .on("postgres_changes", { event: "*", schema: "public", table: "haesung_bases" }, () => {
+    clearTimeout(rtTimer);
+    rtTimer = setTimeout(() => fetchFromDb(false), 300);
+  })
+  .subscribe();
 
 const map = new kakao.maps.Map(document.getElementById("map"), {
   center: new kakao.maps.LatLng(36.9600, 127.0580),
@@ -736,6 +815,7 @@ document.getElementById("mSaveBtn").onclick = () => {
 document.getElementById("mDeleteBtn").onclick = () => {
   if (!editingId) return;
   if (!confirm("이 거점을 삭제할까요?")) return;
+  pendingDeleteIds.push(String(editingId));
   bases = bases.filter(x => x.id !== editingId);
   if (selectedId === editingId) selectedId = null;
   saveBases();
@@ -906,6 +986,7 @@ document.getElementById("printBtn").onclick = () => {
 
 renderAll();
 fitAllBounds();
+fetchFromDb(true);
 </script>
 </body>
 </html>
