@@ -322,6 +322,18 @@ body {
 .db-select { border: 1px solid var(--line); border-radius: 7px; padding: 6px; font-size: 12px; background: #fff; }
 .db-coord { font-size: 11px; color: var(--muted); white-space: nowrap; }
 
+/* 해성 웹앱 바로가기 */
+.app-nav {
+  display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px 0;
+  max-width: 960px; margin: 0 auto; -webkit-overflow-scrolling: touch;
+}
+.app-nav a {
+  flex: 0 0 auto; text-decoration: none; font-size: 12px; font-weight: 700;
+  color: #374151; background: #fff; border: 1px solid var(--line);
+  padding: 6px 11px; border-radius: 999px; white-space: nowrap;
+}
+.app-nav a.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
 /* 날짜·작업자 바 */
 .subbar {
   position: sticky; top: 57px; z-index: 29;
@@ -417,6 +429,12 @@ body {
     <button class="btn" id="printBtn">🖨️ 전체 프린트</button>
   </div>
 </header>
+
+<nav class="app-nav no-print" aria-label="해성 웹앱 바로가기">
+  <a class="active" href="https://moonjangho-pt.github.io/haesung-bases/">📍 거점지 관리</a>
+  <a href="https://moonjangho-pt.github.io/haesung-map/">🚛 현장 수거·전달</a>
+  <a href="https://moonjangho-pt.github.io/haesung-leave/">📋 사원명부·휴가</a>
+</nav>
 
 <div class="subbar no-print">
   <span class="date-label">📅 작업일</span>
