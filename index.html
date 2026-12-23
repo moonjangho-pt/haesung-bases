@@ -424,6 +424,52 @@ body {
 .db-zone-cell .db-select { padding: 4px 5px; font-size: 11px; font-weight: 700; }
 .db-zone-cell .db-input { padding: 4px 6px; font-size: 11px; }
 
+/* 📊 엑셀 일괄 업로드 */
+.db-tools-label { font-size: 12px; font-weight: 800; color: #334155; }
+.db-tools-sep { width: 1px; height: 22px; background: var(--line); }
+.db-tools.excel-row { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
+.excel-preview-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.excel-preview-table th {
+  position: sticky; top: 0; z-index: 1; background: #f1f5f9; color: #334155;
+  text-align: left; padding: 7px 6px; font-weight: 800; white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+.excel-preview-table td { padding: 6px; border-top: 1px solid var(--line); vertical-align: middle; }
+.excel-preview-table .ex-addr { max-width: 220px; font-size: 11px; color: #374151; word-break: break-all; }
+.excel-preview-table .ex-coord { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.excel-preview-table .ex-name { font-weight: 700; }
+.ex-status-ok { color: var(--green); font-weight: 800; white-space: nowrap; }
+.ex-status-fail { color: var(--red); font-weight: 800; white-space: nowrap; }
+.ex-status-wait { color: var(--muted); font-weight: 800; white-space: nowrap; }
+.ex-status-geo { color: var(--amber); font-weight: 800; white-space: nowrap; }
+.excel-error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 8px; padding: 8px 10px; font-size: 12px; font-weight: 700; }
+.excel-save-mode {
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fafafa;
+  display: flex; flex-direction: column; gap: 6px; font-size: 13px;
+}
+.excel-radio { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; line-height: 1.35; }
+.excel-radio-hint { color: var(--muted); font-size: 11px; }
+.excel-replace-warn {
+  background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 8px;
+  padding: 7px 9px; font-size: 12px; font-weight: 700; line-height: 1.4;
+}
+.excel-summary { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; font-weight: 800; }
+.excel-summary .pill { padding: 4px 9px; border-radius: 999px; background: #f1f5f9; color: #334155; }
+.excel-summary .pill.ok { background: var(--green-soft); color: #15803d; }
+.excel-summary .pill.fail { background: #fee2e2; color: #b91c1c; }
+.excel-summary .pill.save { background: var(--blue-soft); color: var(--blue); }
+.excel-progress-text { font-size: 12px; font-weight: 800; color: var(--amber); margin-bottom: 4px; }
+.excel-progress-track { height: 6px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+.excel-progress-fill { height: 100%; width: 0%; background: var(--amber); transition: width .2s; }
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  background: rgba(17,24,39,0.94); color: #fff; padding: 10px 16px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; z-index: 100; opacity: 0; pointer-events: none; transition: opacity .2s;
+  max-width: 90vw; text-align: center;
+}
+.toast.show { opacity: 1; }
+#excelPreviewBackdrop { z-index: 90; }
+
 /* Print view */
 .print-only { display: none; }
 .print-table {
@@ -526,7 +572,10 @@ body {
       <div id="zoneEmptyOverlay" class="zone-empty-overlay no-print" style="display:none;">
         <div class="empty-title">아직 등록된 거점이 없어요</div>
         <div class="empty-sub" id="zoneEmptySub">'+ 거점 추가'로 바로 추가하세요</div>
-        <button type="button" class="btn primary" id="zoneEmptyAddBtn">+ 거점 추가</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+          <button type="button" class="btn primary" id="zoneEmptyAddBtn">+ 거점 추가</button>
+          <button type="button" class="btn" id="zoneEmptyExcelBtn">📤 엑셀 업로드</button>
+        </div>
       </div>
       <div id="addBanner" class="no-print" style="display:none;position:absolute;left:10px;right:10px;bottom:10px;z-index:25;background:rgba(17,24,39,0.92);color:#fff;padding:10px 12px;border-radius:12px;font-size:13px;align-items:center;justify-content:space-between;gap:8px;">
         <span id="addBannerText">지도를 탭해서 위치를 찍으세요</span>
@@ -541,6 +590,8 @@ body {
       <button class="chip" id="myLocBtn">📡 내 위치</button>
       <button class="chip" id="routeBtn">〰️ 경로선 OFF</button>
       <button class="chip" id="resetDoneBtn">↺ 수거체크 초기화</button>
+      <button class="chip" id="mainExcelUploadBtn" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;">📤 엑셀 업로드</button>
+      <button class="chip" id="mainExcelTemplateBtn">📥 엑셀 양식</button>
       <button class="chip" id="exportBtn">💾 백업 내보내기</button>
     </div>
   </section>
@@ -659,10 +710,17 @@ body {
     <div class="db-tools">
       <button class="btn primary" id="dbAddRowBtn">＋ 새 거점 행 추가</button>
       <button class="btn" id="dbSaveAllBtn">💾 지금 저장</button>
-      <button class="btn" id="dbExportCsvBtn">⬇ CSV 내보내기 (엑셀)</button>
-      <label class="btn" style="position:relative;overflow:hidden;cursor:pointer;">⬆ CSV 불러오기<input type="file" id="dbImportCsvInput" accept=".csv,text/csv" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;"></label>
       <button class="btn" id="dbTrashBtn">🗑️ 휴지통</button>
       <span class="db-status" id="dbStatus"></span>
+    </div>
+    <div class="db-tools excel-row">
+      <span class="db-tools-label">📊 엑셀</span>
+      <button class="btn" id="dbExcelTemplateBtn">📥 엑셀 양식</button>
+      <button class="btn primary" id="dbExcelImportBtn">📤 엑셀 일괄 등록</button>
+      <button class="btn" id="dbExcelExportBtn">📊 엑셀 내보내기</button>
+      <span class="db-tools-sep"></span>
+      <button class="btn" id="dbExportCsvBtn">⬇ CSV 내보내기</button>
+      <label class="btn" style="position:relative;overflow:hidden;cursor:pointer;">⬆ CSV 불러오기<input type="file" id="dbImportCsvInput" accept=".csv,text/csv" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;"></label>
     </div>
     <div class="trash-banner" id="dbTrashBanner" style="display:none;">🗑️ 휴지통 모드 — 삭제한 거점은 여기서 복구하거나 영구 삭제할 수 있습니다.</div>
     <div class="db-table-wrap">
@@ -687,6 +745,51 @@ body {
   </div>
 </div>
 
+<div class="modal-backdrop no-print" id="excelPreviewBackdrop">
+  <div class="modal" style="max-width:780px;">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+      <div>
+        <h2>📤 엑셀 일괄 등록 미리보기</h2>
+        <div class="db-sub" id="excelPreviewFile"></div>
+      </div>
+      <button class="btn" id="excelPreviewCloseBtn" style="flex-shrink:0;">✕ 닫기</button>
+    </div>
+    <div id="excelProgressWrap" style="display:none;">
+      <div class="excel-progress-text" id="excelProgressText">좌표 변환 준비 중…</div>
+      <div class="excel-progress-track"><div class="excel-progress-fill" id="excelProgressFill"></div></div>
+    </div>
+    <div class="excel-summary" id="excelSummary"></div>
+    <div id="excelPreviewTableWrap" style="max-height:42vh;overflow:auto;border:1px solid var(--line);border-radius:10px;">
+      <table class="excel-preview-table">
+        <thead>
+          <tr>
+            <th style="width:44px;text-align:center;">포함</th>
+            <th style="width:36px;">행</th>
+            <th style="width:74px;">구역</th>
+            <th style="width:42px;">순번</th>
+            <th style="width:130px;">거점명</th>
+            <th>주소</th>
+            <th style="width:112px;">좌표</th>
+            <th style="width:104px;">좌표 상태</th>
+          </tr>
+        </thead>
+        <tbody id="excelPreviewBody"></tbody>
+      </table>
+    </div>
+    <div class="excel-save-mode">
+      <div class="field-label" style="margin:0;">저장 방식</div>
+      <label class="excel-radio"><input type="radio" name="excelSaveMode" value="append" checked> <span><b>기존 목록에 추가</b> <span class="excel-radio-hint">(권장 · 지금 있는 거점은 그대로 두고 새 행만 추가)</span></span></label>
+      <label class="excel-radio"><input type="radio" name="excelSaveMode" value="replace"> <span><b>선택한 구역의 기존 데이터 교체</b> <span class="excel-radio-hint">(대상 구역의 기존 거점을 휴지통으로 이동한 뒤 등록)</span></span></label>
+      <div class="excel-replace-warn" id="excelReplaceWarn" style="display:none;"></div>
+    </div>
+    <div class="excel-error" id="excelErrorBox" style="display:none;"></div>
+    <div style="display:flex;gap:8px;margin-top:2px;">
+      <button class="btn" id="excelCancelBtn" style="flex:1;justify-content:center;">취소</button>
+      <button class="btn primary" id="excelConfirmBtn" style="flex:1.5;justify-content:center;">저장</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop no-print" id="workerBackdrop">
   <div class="modal" style="max-width:420px;">
     <h2>👤 작업자 설정</h2>
@@ -706,8 +809,12 @@ body {
   </div>
 </div>
 
+<input type="file" id="excelImportInput" accept=".xlsx,.xls,.csv" style="display:none;">
+<div class="toast no-print" id="toast"></div>
+
 <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=1183177d3ba7dfb265ce5241f316ae70&libraries=services"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 const SB_URL = "https://ctvyeajurxshydtytwrt.supabase.co";
 const SB_KEY = "sb_publishable_khSSxhOQ3HsBpVgiQHZBDw_Q86xmrr0";
@@ -814,8 +921,9 @@ function saveBases() {
 }
 
 async function syncToDb() {
-  if (syncing) { syncAgain = true; return; }
+  if (syncing) { syncAgain = true; return true; }
   syncing = true;
+  let ok = true;
   try {
     const nowIso = new Date().toISOString();
     const rows = bases.map(b => ({
@@ -838,6 +946,7 @@ async function syncToDb() {
     updateSyncLabel();
     if (isDbModalOpen()) dbSetStatus("저장됨 ✓ " + stampNow());
   } catch (e) {
+    ok = false;
     console.warn("sync error", e);
     if (isDbModalOpen()) dbSetStatus("저장 실패: " + (e && e.message ? e.message : "연결 확인"), "var(--red)");
   } finally {
@@ -847,6 +956,7 @@ async function syncToDb() {
       syncToDb();
     }
   }
+  return ok;
 }
 
 function tabBases() {
@@ -1186,7 +1296,10 @@ function renderList() {
     empty.innerHTML = `
       <div class="empty-title">아직 등록된 거점이 없어요</div>
       <div class="empty-sub">${zoneTabLabel()}에 등록된 거점이 없습니다. '+ 거점 추가'로 바로 추가하세요</div>
-      <button type="button" class="btn primary" onclick="startZoneAdd()">+ 거점 추가</button>`;
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+        <button type="button" class="btn primary" onclick="startZoneAdd()">+ 거점 추가</button>
+        <button type="button" class="btn" onclick="openExcelImportPicker()">📤 엑셀 업로드</button>
+      </div>`;
     listEl.appendChild(empty);
     return;
   }
@@ -2157,6 +2270,491 @@ document.getElementById("dbImportCsvInput").onchange = (e) => {
   if (f) importBasesCsv(f);
   e.target.value = "";
 };
+
+// ===== 📊 엑셀 양식 · 일괄 등록 · 내보내기 =====
+const EXCEL_TEMPLATE_HEADERS = ["구역", "순번", "거점명", "주소", "차량", "메모", "위도(선택)", "경도(선택)"];
+const EXCEL_COL_ALIASES = {
+  zone: ["구역", "구분", "노선", "zone"],
+  num: ["순번", "번호", "seq", "no"],
+  name: ["거점명", "이름", "장소", "상호", "name"],
+  addr: ["주소", "위치", "도로명", "지번", "address", "addr"],
+  vehicle: ["차량", "호차", "vehicle", "car"],
+  memo: ["메모", "비고", "note", "memo"],
+  lat: ["위도", "lat", "latitude"],
+  lng: ["경도", "lng", "lon", "longitude"]
+};
+let excelImportState = null;
+let toastTimer = null;
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 3000);
+}
+function excelSleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function excelNormHeader(h) {
+  return String(h == null ? "" : h)
+    .replace(/\([^)]*\)/g, "")
+    .replace(/\[[^\]]*\]/g, "")
+    .replace(/\s+/g, "")
+    .replace(/[:*_]/g, "")
+    .trim()
+    .toLowerCase();
+}
+function excelFindHeaderColumn(headers, aliases) {
+  const norm = headers.map(excelNormHeader);
+  for (const a of aliases) {
+    const i = norm.indexOf(excelNormHeader(a));
+    if (i >= 0) return i;
+  }
+  return -1;
+}
+function normalizeImportZone(raw, fallback) {
+  const z = String(raw == null ? "" : raw).trim();
+  if (!z) return fallback;
+  const compact = z.replace(/\s+/g, "");
+  if (/^[A-Da-d]$/.test(compact)) return "팽성" + compact.toUpperCase();
+  let m = compact.match(/^([A-Da-d])구역$/);
+  if (m) return "팽성" + m[1].toUpperCase();
+  m = compact.match(/^팽성([A-Da-d])(.*)$/);
+  if (m) return "팽성" + m[1].toUpperCase() + m[2];
+  return z;
+}
+function defaultImportZone() {
+  if (activeZoneGroup) return ZONE_GROUP_META[activeZoneGroup].prefix;
+  return "팽성B-1";
+}
+function excelRequireLib() {
+  if (typeof XLSX === "undefined") {
+    throw new Error("엑셀 라이브러리(SheetJS)를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 페이지를 새로고침해 주세요.");
+  }
+}
+async function parseSpreadsheetRows(file) {
+  if (/\.csv$/i.test(file.name || "")) {
+    const text = await readCsvFile(file);
+    return csvParse(text);
+  }
+  excelRequireLib();
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, { type: "array" });
+  if (!wb.SheetNames || !wb.SheetNames.length) throw new Error("엑셀 파일에 시트가 없습니다.");
+  let fallback = null, chosen = null;
+  for (const name of wb.SheetNames) {
+    const arr = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: "", raw: true });
+    if (!arr.length) continue;
+    if (!fallback) fallback = arr;
+    const headers = arr[0] || [];
+    const hasName = EXCEL_COL_ALIASES.name.some(a => excelFindHeaderColumn(headers, [a]) >= 0);
+    if (hasName) { chosen = arr; break; }
+  }
+  if (!chosen) chosen = fallback;
+  if (!chosen) throw new Error("엑셀 파일에서 데이터를 찾지 못했습니다.");
+  return chosen;
+}
+function rowsToImportItems(rows, fallbackZone) {
+  if (!rows || rows.length < 2) throw new Error("엑셀에 가져올 데이터 행이 없습니다. 첫 줄은 헤더(구역·순번·거점명·주소·차량·메모·위도·경도)여야 합니다.");
+  const headers = rows[0] || [];
+  const col = {};
+  Object.keys(EXCEL_COL_ALIASES).forEach(k => { col[k] = excelFindHeaderColumn(headers, EXCEL_COL_ALIASES[k]); });
+  if (col.name < 0) throw new Error("헤더에 '거점명' 열이 없습니다. '📥 엑셀 양식' 파일을 사용해 주세요.");
+  const items = [];
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r] || [];
+    const cell = (i) => (i >= 0 && row[i] != null) ? String(row[i]).trim() : "";
+    const name = cell(col.name);
+    if (!name) continue;
+    const latRaw = cell(col.lat).replace(/,/g, "");
+    const lngRaw = cell(col.lng).replace(/,/g, "");
+    const lat = parseFloat(latRaw), lng = parseFloat(lngRaw);
+    const hasCoords = isFinite(lat) && isFinite(lng) && lat !== 0 && lng !== 0 && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+    const numParsed = parseInt(cell(col.num), 10);
+    items.push({
+      rowNo: r + 1,
+      zone: normalizeImportZone(cell(col.zone), fallbackZone),
+      num: isNaN(numParsed) ? (items.length + 1) : numParsed,
+      name,
+      addr: cell(col.addr),
+      vehicle: cell(col.vehicle),
+      memo: cell(col.memo),
+      lat: hasCoords ? Number(lat.toFixed(7)) : null,
+      lon: hasCoords ? Number(lng.toFixed(7)) : null,
+      coordSource: hasCoords ? "엑셀 좌표" : "",
+      status: hasCoords ? "ok" : "wait",
+      included: true,
+      error: ""
+    });
+  }
+  if (!items.length) throw new Error("엑셀에 거점명이 입력된 행이 없습니다.");
+  return items;
+}
+function excelAddressSearch(addr) {
+  return new Promise(resolve => {
+    try {
+      geocoder.addressSearch(addr, (res, status) => {
+        if (status === kakao.maps.services.Status.OK && res && res[0]) {
+          resolve({ lat: Number(res[0].y), lon: Number(res[0].x), via: "주소검색" });
+        } else resolve(null);
+      });
+    } catch (e) { resolve(null); }
+  });
+}
+function excelKeywordSearch(q) {
+  return new Promise(resolve => {
+    try {
+      geocoder.keywordSearch(q, (res, status) => {
+        if (status === kakao.maps.services.Status.OK && res && res[0]) {
+          resolve({ lat: Number(res[0].y), lon: Number(res[0].x), via: "키워드검색" });
+        } else resolve(null);
+      });
+    } catch (e) { resolve(null); }
+  });
+}
+function excelZoneTargets(items) {
+  const zones = [];
+  items.forEach(it => { if (!zones.includes(it.zone)) zones.push(it.zone); });
+  return zones.map(z => ({ zone: z, existing: bases.filter(b => (b.zone || "팽성B-1") === z).length }));
+}
+function excelCurrentMode() {
+  const el = document.querySelector('input[name="excelSaveMode"]:checked');
+  return el ? el.value : "append";
+}
+function renderExcelPreview() {
+  const st = excelImportState;
+  if (!st) return;
+  const items = st.items;
+  const total = items.length;
+  const ok = items.filter(it => it.status === "ok").length;
+  const fail = items.filter(it => it.status === "fail").length;
+  const pending = items.filter(it => it.status === "wait" || it.status === "geocoding").length;
+  const included = items.filter(it => it.included && it.status === "ok").length;
+
+  const sum = document.getElementById("excelSummary");
+  if (sum) {
+    sum.innerHTML =
+      `<span class="pill">전체 ${total}건</span>` +
+      `<span class="pill ok">✓ 성공 ${ok}건</span>` +
+      `<span class="pill fail">⚠️ 실패 ${fail}건</span>` +
+      (pending ? `<span class="pill" style="background:#fef3c7;color:#92400e;">⏳ 변환 대기 ${pending}건</span>` : "") +
+      `<span class="pill save">저장 대상 ${included}건</span>`;
+  }
+  const tbody = document.getElementById("excelPreviewBody");
+  if (tbody) {
+    tbody.innerHTML = items.map((it, idx) => {
+      let statusHtml;
+      if (it.status === "ok") statusHtml = `<span class="ex-status-ok">✓ 좌표 확인</span>` + (it.coordSource ? `<div style="font-size:10px;color:var(--muted);font-weight:600;">${esc(it.coordSource)}</div>` : "");
+      else if (it.status === "geocoding") statusHtml = `<span class="ex-status-geo">🔄 변환 중</span>`;
+      else if (it.status === "fail") statusHtml = `<span class="ex-status-fail">⚠️ 좌표 실패</span><div style="font-size:10px;color:var(--red);font-weight:600;">${esc(it.error || "")}</div>`;
+      else statusHtml = `<span class="ex-status-wait">⏳ 대기</span>`;
+      const coordTxt = (it.lat != null && it.lon != null) ? `${Number(it.lat).toFixed(5)}, ${Number(it.lon).toFixed(5)}` : "-";
+      const checked = it.included && it.status === "ok" ? "checked" : "";
+      const disabled = it.status === "ok" ? "" : "disabled";
+      return `<tr data-exidx="${idx}">
+        <td style="text-align:center;"><input type="checkbox" data-exinclude="${idx}" ${checked} ${disabled}></td>
+        <td style="color:var(--muted);">${it.rowNo}</td>
+        <td>${esc(it.zone)}</td>
+        <td>${esc(String(it.num))}</td>
+        <td class="ex-name">${esc(it.name)}</td>
+        <td class="ex-addr">${esc(it.addr || "-")}</td>
+        <td class="ex-coord">${esc(coordTxt)}</td>
+        <td>${statusHtml}</td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:20px;">표시할 행이 없습니다.</td></tr>`;
+  }
+  const mode = excelCurrentMode();
+  const warn = document.getElementById("excelReplaceWarn");
+  const targets = excelZoneTargets(items.filter(it => it.included && it.status === "ok"));
+  if (warn) {
+    if (mode === "replace") {
+      const existing = targets.reduce((s, t) => s + t.existing, 0);
+      warn.style.display = "block";
+      warn.innerHTML = `⚠️ 교체 대상: ${targets.map(t => `${esc(t.zone)} (기존 ${t.existing}곳)`).join(", ") || "-"}<br>기존 거점 ${existing}곳이 <b>휴지통으로 이동</b>한 뒤 엑셀 ${included}곳이 등록됩니다. 실수로 전체 목록이 바뀌지 않도록 저장 전에 한 번 더 확인합니다.`;
+    } else {
+      warn.style.display = "none";
+      warn.innerHTML = "";
+    }
+  }
+  const btn = document.getElementById("excelConfirmBtn");
+  if (btn) {
+    const busy = st.processing || st.saving;
+    btn.disabled = busy || included === 0;
+    btn.style.opacity = (busy || included === 0) ? "0.55" : "1";
+    btn.textContent = st.processing ? "좌표 변환 중…" : (st.saving ? "저장 중…" : (mode === "replace" ? `✅ 교체 저장 (${included}곳)` : `✅ 기존 목록에 추가 (${included}곳)`));
+  }
+}
+function updateExcelProgress(done, totalDone, text) {
+  const wrap = document.getElementById("excelProgressWrap");
+  const txt = document.getElementById("excelProgressText");
+  const fill = document.getElementById("excelProgressFill");
+  if (wrap) wrap.style.display = "block";
+  if (txt) txt.textContent = text;
+  if (fill) fill.style.width = totalDone ? Math.round(done / totalDone * 100) + "%" : "100%";
+}
+async function excelProcessItems() {
+  const st = excelImportState;
+  if (!st) return;
+  const items = st.items;
+  st.processing = true;
+  renderExcelPreview();
+  // 1) 좌표는 있고 주소가 비어 있는 행 → coord2Address 로 주소 채움
+  for (const it of items) {
+    if (it.lat != null && it.lon != null && !it.addr) {
+      const addr = await new Promise(res => lookupAddress(it.lat, it.lon, res));
+      if (addr) it.addr = addr;
+      if (excelImportState !== st || st.cancelled) return;
+      await excelSleep(25);
+    }
+  }
+  // 2) 좌표가 없는 행 → addressSearch (실패 시 keywordSearch 1회 폴백)
+  const needGeo = items.filter(it => it.lat == null || it.lon == null);
+  const txtEl = document.getElementById("excelProgressText");
+  if (!needGeo.length) {
+    updateExcelProgress(1, 1, `좌표 변환 필요 없음 · 모든 행 좌표 확인됨 (${items.length}건)`);
+    if (txtEl) txtEl.style.color = "var(--green)";
+    st.processing = false;
+    renderExcelPreview();
+    return;
+  }
+  if (txtEl) txtEl.style.color = "var(--amber)";
+  let done = 0;
+  for (const it of needGeo) {
+    if (excelImportState !== st || st.cancelled) return;
+    it.status = "geocoding";
+    done++;
+    updateExcelProgress(done - 1, needGeo.length, `좌표 변환 중 ${done} / ${needGeo.length}...`);
+    renderExcelPreview();
+    let result = null;
+    if (it.addr) {
+      result = await excelAddressSearch(it.addr);
+      if (!result) result = await excelKeywordSearch(it.addr);
+    }
+    if (excelImportState !== st || st.cancelled) return;
+    if (result && isFinite(result.lat) && isFinite(result.lon)) {
+      it.lat = Number(result.lat.toFixed(7));
+      it.lon = Number(result.lon.toFixed(7));
+      it.coordSource = result.via;
+      it.status = "ok";
+      it.error = "";
+    } else {
+      it.status = "fail";
+      it.included = false;
+      it.error = it.addr ? "주소 검색 실패" : "주소·좌표 없음";
+    }
+    updateExcelProgress(done, needGeo.length, `좌표 변환 중 ${done} / ${needGeo.length}...`);
+    renderExcelPreview();
+    await excelSleep(60);
+  }
+  if (excelImportState !== st || st.cancelled) return;
+  const ok = items.filter(it => it.status === "ok").length;
+  const fail = items.filter(it => it.status === "fail").length;
+  updateExcelProgress(1, 1, `좌표 변환 완료 · 성공 ${ok}건 · 실패 ${fail}건`);
+  if (txtEl) txtEl.style.color = fail ? "var(--amber)" : "var(--green)";
+  st.processing = false;
+  renderExcelPreview();
+}
+function openExcelPreview(fileName, count) {
+  excelImportState.fileName = fileName;
+  const fileEl = document.getElementById("excelPreviewFile");
+  if (fileEl) fileEl.textContent = `${fileName} · ${count}행 · 좌표가 없는 행은 카카오맵으로 자동 변환합니다`;
+  const err = document.getElementById("excelErrorBox");
+  if (err) { err.style.display = "none"; err.textContent = ""; }
+  document.getElementById("excelProgressWrap").style.display = "none";
+  document.getElementById("excelProgressFill").style.width = "0%";
+  document.getElementById("excelConfirmBtn").disabled = true;
+  const appendRadio = document.querySelector('input[name="excelSaveMode"][value="append"]');
+  if (appendRadio) appendRadio.checked = true;
+  document.getElementById("excelPreviewBackdrop").classList.add("open");
+}
+function closeExcelPreview() {
+  if (excelImportState) excelImportState.cancelled = true;
+  excelImportState = null;
+  document.getElementById("excelPreviewBackdrop").classList.remove("open");
+}
+async function startExcelImport(file) {
+  try {
+    const fallbackZone = defaultImportZone();
+    const rows = await parseSpreadsheetRows(file);
+    const items = rowsToImportItems(rows, fallbackZone);
+    excelImportState = { items, fileName: file.name || "엑셀", fallbackZone, processing: false, cancelled: false, saving: false };
+    openExcelPreview(file.name || "엑셀", items.length);
+    renderExcelPreview();
+    await excelProcessItems();
+  } catch (err) {
+    console.warn("excel parse error", err);
+    alert("엑셀을 읽지 못했습니다: " + (err && err.message ? err.message : err));
+  }
+}
+async function confirmExcelImport() {
+  const st = excelImportState;
+  if (!st || st.processing || st.saving) return;
+  const rowsToSave = st.items.filter(it => it.included && it.status === "ok");
+  if (!rowsToSave.length) { alert("저장할 수 있는 행이 없습니다. 좌표 변환에 성공한 행을 1개 이상 포함해 주세요."); return; }
+  const mode = excelCurrentMode();
+  const replaceZones = mode === "replace" ? [...new Set(rowsToSave.map(it => it.zone))] : [];
+  if (mode === "replace") {
+    const detail = replaceZones.map(z => `${z} (기존 ${bases.filter(b => (b.zone || "팽성B-1") === z).length}곳)`).join(", ");
+    const existingCount = bases.filter(b => replaceZones.includes(b.zone || "팽성B-1")).length;
+    const okMsg = `⚠️ 기존 데이터 교체 확인\n\n대상 구역: ${detail}\n기존 거점 ${existingCount}곳을 휴지통으로 이동한 뒤 엑셀 ${rowsToSave.length}곳을 등록합니다.\n\n휴지통에서 복구할 수 있지만, 해당 구역 목록은 새 목록으로 바뀝니다. 계속할까요?`;
+    if (!confirm(okMsg)) return;
+  }
+  st.saving = true;
+  const errBox = document.getElementById("excelErrorBox");
+  if (errBox) errBox.style.display = "none";
+  renderExcelPreview();
+  let removed = 0;
+  try {
+    if (mode === "replace") {
+      const now = new Date().toISOString();
+      const victims = bases.filter(b => replaceZones.includes(b.zone || "팽성B-1"));
+      const ids = victims.map(v => String(v.id));
+      if (ids.length) {
+        const { error } = await sb.from("haesung_bases").update({ deleted_at: now, updated_at: now }).in("id", ids);
+        if (error) throw error;
+      }
+      victims.forEach(v => { trashedBases.unshift({ ...v, deleted_at: now }); });
+      bases = bases.filter(b => !replaceZones.includes(b.zone || "팽성B-1"));
+      removed = victims.length;
+    }
+    const ordered = rowsToSave.map((it, idx) => ({ it, idx }))
+      .sort((a, b) => (a.it.num - b.it.num) || (a.idx - b.idx))
+      .map(x => x.it);
+    const stamp = Date.now();
+    ordered.forEach((it, i) => {
+      bases.push({
+        id: `xlsx-${stamp}-${i + 1}-${Math.random().toString(36).slice(2, 7)}`,
+        num: bases.length + 1,
+        name: it.name,
+        addr: it.addr || "",
+        memo: it.memo || "",
+        zone: it.zone || "팽성B-1",
+        vehicle: it.vehicle || "",
+        lat: it.lat,
+        lon: it.lon,
+        done: false
+      });
+    });
+    bases.forEach((b, i) => { b.num = i + 1; });
+    localStorage.setItem(STORE_KEY, JSON.stringify(bases));
+    while (syncing) await excelSleep(80);
+    const savedOk = await syncToDb();
+    renderAll();
+    if (isDbModalOpen()) renderDbTable();
+    if (!savedOk) throw new Error("공용 DB 저장에 실패했습니다. 인터넷 연결을 확인한 뒤 DB 관리의 '💾 지금 저장'을 눌러 주세요.");
+    const added = ordered.length;
+    const zonesSaved = [...new Set(ordered.map(it => it.zone))].join(", ");
+    closeExcelPreview();
+    showToast(`✅ 엑셀 ${added}곳 ${mode === "replace" ? "교체" : "추가"} 완료 (${zonesSaved})` + (removed ? ` · 기존 ${removed}곳 휴지통 이동` : ""));
+    if (isDbModalOpen()) dbSetStatus(`엑셀 ${added}곳 ${mode === "replace" ? "교체" : "추가"} 저장됨 ✓ ` + stampNow());
+  } catch (e) {
+    console.error("excel save error", e);
+    st.saving = false;
+    renderExcelPreview();
+    const msg = "저장 중 오류: " + (e && e.message ? e.message : e);
+    if (errBox) { errBox.textContent = msg; errBox.style.display = "block"; }
+    alert(msg);
+  }
+}
+function buildZoneTemplateWorkbook() {
+  excelRequireLib();
+  const defZone = defaultImportZone();
+  const otherZone = defZone === "팽성D" ? "팽성A" : "팽성D";
+  const examples = [
+    [defZone, 1, "예시 거점 1 (지우고 입력하세요)", "경기도 평택시 팽성읍 팽성남산4길 6", "1호차", "종량제·재활용 분리함", "", ""],
+    [defZone, 2, "예시 거점 2 (좌표 입력 예시)", "경기 평택시 팽성읍 안정리 131-4", "1호차", "골목 진입 주의", 36.9568925, 127.046233],
+    [otherZone, 3, "예시 거점 3 (다른 구역 입력 예시)", "경기도 평택시 팽성읍 안정순환로267번길 42", "2호차", "구역 칸에 다른 구역도 입력 가능", "", ""]
+  ];
+  const ws = XLSX.utils.aoa_to_sheet([EXCEL_TEMPLATE_HEADERS, ...examples]);
+  ws["!cols"] = [{ wch: 12 }, { wch: 6 }, { wch: 26 }, { wch: 42 }, { wch: 10 }, { wch: 24 }, { wch: 12 }, { wch: 12 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "거점지");
+  const guide = XLSX.utils.aoa_to_sheet([
+    ["해성환경 거점지 엑셀 양식 안내"],
+    [""],
+    ["항목", "설명"],
+    ["구역", "비우면 현재 선택한 구역으로 자동 지정됩니다. 예: 팽성A, 팽성B-1, 팽성C, 팽성D (또는 A구역, C)"],
+    ["순번", "선택 입력. 여러 행은 순번 순으로 등록됩니다."],
+    ["거점명", "필수. 거점 이름 (예: 팽성보건지소 앞)"],
+    ["주소", "좌표가 없으면 이 주소로 카카오맵에서 좌표를 자동 변환합니다."],
+    ["차량", "선택 입력. 예: 1호차"],
+    ["메모", "선택 입력."],
+    ["위도(선택)", "정확한 좌표를 아는 경우 입력. 비워 두면 주소로 자동 변환."],
+    ["경도(선택)", "위도와 함께 입력."],
+    [""],
+    ["※ 첫 줄(헤더)은 바꾸지 마세요. 이 '안내' 시트는 업로드 시 무시됩니다."],
+    ["※ 예시 행 3개는 삭제하고 실제 거점만 입력해 주세요."],
+    ["※ 헤더는 공백·대소문자 무시하고 유연하게 인식합니다 (예: 구분/노선, 번호/seq, 이름/상호, 위치/도로명/지번, 호차, 비고, lat, lng)."]
+  ]);
+  guide["!cols"] = [{ wch: 14 }, { wch: 90 }];
+  XLSX.utils.book_append_sheet(wb, guide, "안내");
+  return wb;
+}
+function downloadZoneTemplate() {
+  try {
+    const wb = buildZoneTemplateWorkbook();
+    XLSX.writeFile(wb, "해성환경_거점지_양식.xlsx");
+    showToast("📥 엑셀 양식 다운로드 완료");
+    if (isDbModalOpen()) dbSetStatus("엑셀 양식 다운로드 ✓");
+  } catch (e) {
+    console.warn(e);
+    alert("엑셀 양식을 만들지 못했습니다: " + (e && e.message ? e.message : e));
+  }
+}
+function exportBasesExcel() {
+  try {
+    excelRequireLib();
+    const list = tabBases();
+    const rows = [EXCEL_TEMPLATE_HEADERS];
+    list.forEach((b, i) => {
+      rows.push([b.zone || "팽성B-1", b.num || (i + 1), b.name || "", b.addr || "", b.vehicle || "", b.memo || "", (b.lat == null ? "" : b.lat), (b.lon == null ? "" : b.lon)]);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"] = [{ wch: 12 }, { wch: 6 }, { wch: 26 }, { wch: 42 }, { wch: 10 }, { wch: 24 }, { wch: 12 }, { wch: 12 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "거점지");
+    const label = activeZoneGroup ? `팽성${activeZoneGroup}구역` : "전체";
+    XLSX.writeFile(wb, `해성환경_거점지_${label}_${dateStamp()}.xlsx`);
+    showToast(`📊 엑셀 내보내기 완료 (${list.length}곳)`);
+    if (isDbModalOpen()) dbSetStatus(`엑셀 내보내기 완료 ✓ ${list.length}곳`);
+  } catch (e) {
+    console.warn(e);
+    alert("엑셀 내보내기에 실패했습니다: " + (e && e.message ? e.message : e));
+  }
+}
+function openExcelImportPicker() {
+  const inp = document.getElementById("excelImportInput");
+  if (inp) inp.click();
+}
+window.openExcelImportPicker = openExcelImportPicker;
+
+document.getElementById("excelImportInput").onchange = async (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (f) await startExcelImport(f);
+};
+document.getElementById("excelPreviewBody").addEventListener("change", (e) => {
+  const cb = e.target.closest("[data-exinclude]");
+  if (!cb || !excelImportState) return;
+  const idx = parseInt(cb.dataset.exinclude, 10);
+  const it = excelImportState.items[idx];
+  if (!it || it.status !== "ok") return;
+  it.included = cb.checked;
+  renderExcelPreview();
+});
+document.querySelectorAll('input[name="excelSaveMode"]').forEach(r => r.addEventListener("change", renderExcelPreview));
+document.getElementById("excelPreviewCloseBtn").onclick = closeExcelPreview;
+document.getElementById("excelCancelBtn").onclick = closeExcelPreview;
+document.getElementById("excelConfirmBtn").onclick = confirmExcelImport;
+document.getElementById("excelPreviewBackdrop").addEventListener("click", (e) => {
+  if (e.target === document.getElementById("excelPreviewBackdrop")) closeExcelPreview();
+});
+document.getElementById("dbExcelTemplateBtn").onclick = downloadZoneTemplate;
+document.getElementById("dbExcelImportBtn").onclick = openExcelImportPicker;
+document.getElementById("dbExcelExportBtn").onclick = exportBasesExcel;
+document.getElementById("mainExcelUploadBtn").onclick = openExcelImportPicker;
+document.getElementById("mainExcelTemplateBtn").onclick = downloadZoneTemplate;
+document.getElementById("zoneEmptyExcelBtn").onclick = openExcelImportPicker;
 
 updateDateUI();
 updateWorkerUI();
