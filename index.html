@@ -898,6 +898,7 @@ let logsMap = new Map();        // base_id -> haesung_base_logs row for workDate
 let trashedBases = [];
 let dbTrashMode = false;
 let pendingToggleAfterWorker = null;
+let suppressDbFetchUntil = 0;
 
 function logFor(b) { return logsMap.get(String(b.id)) || null; }
 function isDone(b) { const l = logFor(b); return !!(l && l.done); }
@@ -979,6 +980,7 @@ function updateSyncLabel() {
 }
 
 async function fetchFromDb(fit) {
+  if (Date.now() < suppressDbFetchUntil) return;
   try {
     const { data, error } = await sb.from("haesung_bases").select("*").order("num", { ascending: true });
     if (!error && Array.isArray(data)) {
@@ -2606,6 +2608,7 @@ async function confirmExcelImport() {
   let removed = 0;
   try {
     if (mode === "replace") {
+      suppressDbFetchUntil = Date.now() + 6000;
       const now = new Date().toISOString();
       const victims = bases.filter(b => replaceZones.includes(b.zone || "팽성B-1"));
       const ids = victims.map(v => String(v.id));
@@ -2648,6 +2651,7 @@ async function confirmExcelImport() {
     showToast(`✅ 엑셀 ${added}곳 ${mode === "replace" ? "교체" : "추가"} 완료 (${zonesSaved})` + (removed ? ` · 기존 ${removed}곳 휴지통 이동` : ""));
     if (isDbModalOpen()) dbSetStatus(`엑셀 ${added}곳 ${mode === "replace" ? "교체" : "추가"} 저장됨 ✓ ` + stampNow());
   } catch (e) {
+    suppressDbFetchUntil = 0;
     console.error("excel save error", e);
     st.saving = false;
     renderExcelPreview();
