@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>해성환경 거점지 관리 · 팽성B-1</title>
+<title>해성환경 거점지 관리 · 팽성 A·B·C·D구역</title>
 <style>
 :root {
   --bg: #f4f6f8;
@@ -128,6 +128,7 @@ body {
   border-color: var(--ink);
 }
 .pin-badge {
+  position: relative;
   min-width: 24px;
   height: 24px;
   padding: 0 6px;
@@ -144,12 +145,21 @@ body {
   cursor: pointer;
   transform: translate(-50%, -50%);
 }
-.pin-badge.done { background: var(--green); }
-.pin-badge.selected {
-  background: var(--amber);
-  transform: translate(-50%, -50%) scale(1.22);
-  z-index: 99;
+.pin-badge.done {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--green), 0 2px 6px rgba(0,0,0,0.28);
 }
+.pin-badge.selected {
+  transform: translate(-50%, -50%) scale(1.28);
+  z-index: 99;
+  box-shadow: 0 0 0 3px #fde047, 0 4px 10px rgba(0,0,0,0.4);
+}
+.pin-badge .pin-check {
+  position: absolute; top: -6px; right: -6px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--green); color: #fff; border: 1.5px solid #fff;
+  font-size: 8px; font-weight: 900; display: none; align-items: center; justify-content: center;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+.pin-badge.done .pin-check { display: flex; }
 .controls {
   padding: 12px;
   display: flex;
@@ -356,6 +366,64 @@ body {
 .filter-row select { border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 700; background: #fff; }
 .trash-banner { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 10px; padding: 8px 10px; font-size: 12px; font-weight: 700; }
 
+/* 구역 전환 탭 */
+.zone-tabs-bar {
+  display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+  background: #fff; border-bottom: 1px solid var(--line); padding: 8px 14px;
+}
+.zone-tab {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+  border: 1.5px solid var(--line); background: #fff; color: #374151;
+  border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 800;
+  cursor: pointer; white-space: nowrap;
+}
+.zone-tab .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; flex-shrink: 0; }
+.zone-tab .cnt { font-size: 11px; font-weight: 800; color: var(--muted); }
+.zone-tab[data-zone="A"] .dot { background: #2563eb; }
+.zone-tab[data-zone="B"] .dot { background: #16a34a; }
+.zone-tab[data-zone="C"] .dot { background: #ea580c; }
+.zone-tab[data-zone="D"] .dot { background: #7c3aed; }
+.zone-tab.active { color: #fff; }
+.zone-tab.active .cnt { color: rgba(255,255,255,0.9); }
+.zone-tab.active .dot { background: #fff !important; }
+.zone-tab[data-zone="all"].active { background: var(--ink); border-color: var(--ink); }
+.zone-tab[data-zone="A"].active { background: #2563eb; border-color: #2563eb; }
+.zone-tab[data-zone="B"].active { background: #16a34a; border-color: #16a34a; }
+.zone-tab[data-zone="C"].active { background: #ea580c; border-color: #ea580c; }
+.zone-tab[data-zone="D"].active { background: #7c3aed; border-color: #7c3aed; }
+.zone-quick-row { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 5px; }
+.zone-quick-chip {
+  border: 1.5px solid var(--line); background: #fff; border-radius: 999px;
+  padding: 5px 9px; font-size: 11px; font-weight: 800; cursor: pointer; color: #374151;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.zone-quick-chip .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.zone-quick-chip[data-zquick="A"] .dot { background: #2563eb; }
+.zone-quick-chip[data-zquick="B"] .dot { background: #16a34a; }
+.zone-quick-chip[data-zquick="C"] .dot { background: #ea580c; }
+.zone-quick-chip[data-zquick="D"] .dot { background: #7c3aed; }
+.zone-quick-chip.active { color: #fff; }
+.zone-quick-chip.active .dot { background: #fff !important; }
+.zone-quick-chip[data-zquick="A"].active { background: #2563eb; border-color: #2563eb; }
+.zone-quick-chip[data-zquick="B"].active { background: #16a34a; border-color: #16a34a; }
+.zone-quick-chip[data-zquick="C"].active { background: #ea580c; border-color: #ea580c; }
+.zone-quick-chip[data-zquick="D"].active { background: #7c3aed; border-color: #7c3aed; }
+.zone-empty-overlay {
+  position: absolute; inset: 0; z-index: 20; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; padding: 20px; text-align: center; background: rgba(248,250,252,0.88);
+}
+.zone-empty-overlay .empty-title { font-size: 15px; font-weight: 800; color: #374151; }
+.zone-empty-overlay .empty-sub { font-size: 12px; color: var(--muted); }
+.zone-empty-overlay button { pointer-events: auto; }
+.empty-zone-list { padding: 28px 16px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.empty-zone-list .empty-title { font-size: 14px; font-weight: 800; color: #374151; }
+.empty-zone-list .empty-sub { font-size: 12px; color: var(--muted); }
+.empty-note-list { padding: 24px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+.db-zone-cell { display: flex; flex-direction: column; gap: 3px; min-width: 96px; }
+.db-zone-cell .db-select { padding: 4px 5px; font-size: 11px; font-weight: 700; }
+.db-zone-cell .db-input { padding: 4px 6px; font-size: 11px; }
+
 /* Print view */
 .print-only { display: none; }
 .print-table {
@@ -421,12 +489,12 @@ body {
 <header class="topbar no-print">
   <div>
     <h1>📍 해성환경 거점지 관리</h1>
-    <div class="sub" id="topSub">팽성B-1 · 전체 74곳</div>
+    <div class="sub" id="topSub">전체 74곳</div>
   </div>
   <div class="top-actions">
     <button class="btn primary" id="addBtn">+ 거점 추가</button>
     <button class="btn" id="dbManageBtn">🗄️ DB 관리</button>
-    <button class="btn" id="printBtn">🖨️ 전체 프린트</button>
+    <button class="btn" id="printBtn">🖨️ A4 프린트</button>
   </div>
 </header>
 
@@ -435,6 +503,8 @@ body {
   <a href="https://moonjangho-pt.github.io/haesung-map/">🚛 현장 수거·전달</a>
   <a href="https://moonjangho-pt.github.io/haesung-leave/">📋 사원명부·휴가</a>
 </nav>
+
+<div class="zone-tabs-bar no-print" id="zoneTabs" role="tablist" aria-label="구역 전환"></div>
 
 <div class="subbar no-print">
   <span class="date-label">📅 작업일</span>
@@ -448,11 +518,16 @@ body {
 <main class="wrap">
   <section class="card" id="mapCard">
     <div class="print-only print-header" id="printHeader">
-      <h1>평택해성환경 · 팽성B-1 거점지 전체 현황</h1>
+      <h1>평택해성환경 · 거점지 수거 현황</h1>
       <div class="meta" id="printMeta"></div>
     </div>
     <div class="map-box" id="mapBox">
       <div id="map"></div>
+      <div id="zoneEmptyOverlay" class="zone-empty-overlay no-print" style="display:none;">
+        <div class="empty-title">아직 등록된 거점이 없어요</div>
+        <div class="empty-sub" id="zoneEmptySub">'+ 거점 추가'로 바로 추가하세요</div>
+        <button type="button" class="btn primary" id="zoneEmptyAddBtn">+ 거점 추가</button>
+      </div>
       <div id="addBanner" class="no-print" style="display:none;position:absolute;left:10px;right:10px;bottom:10px;z-index:25;background:rgba(17,24,39,0.92);color:#fff;padding:10px 12px;border-radius:12px;font-size:13px;align-items:center;justify-content:space-between;gap:8px;">
         <span id="addBannerText">지도를 탭해서 위치를 찍으세요</span>
         <div style="display:flex;gap:6px;flex-shrink:0;">
@@ -482,7 +557,7 @@ body {
         <button class="chip" id="sortBtn">정렬: 순번순</button>
       </div>
       <div class="filter-row">
-        <select id="zoneFilter" title="구역 필터"><option value="">구역: 전체</option></select>
+        <select id="zoneFilter" title="세부 구역 필터"><option value="">세부 구역: 전체</option></select>
         <select id="vehicleFilter" title="차량 필터"><option value="">차량: 전체</option></select>
         <span id="filterCount" style="font-size:12px;color:var(--muted);"></span>
       </div>
@@ -532,9 +607,15 @@ body {
       <input class="input" id="mMemo" placeholder="예: 종량제·재활용 분리함, 골목 진입 주의">
     </div>
     <div style="display:flex;gap:8px;">
-      <div style="flex:1;">
-        <label class="field-label">구역 (zone)</label>
-        <input class="input" id="mZone" list="zoneList" placeholder="팽성B-1">
+      <div style="flex:1.4;">
+        <label class="field-label">구역 (대분류 선택 + 세부명 자유 입력)</label>
+        <div class="zone-quick-row" id="mZoneQuick">
+          <button type="button" class="zone-quick-chip" data-zquick="A"><span class="dot"></span>팽성A구역</button>
+          <button type="button" class="zone-quick-chip" data-zquick="B"><span class="dot"></span>팽성B구역</button>
+          <button type="button" class="zone-quick-chip" data-zquick="C"><span class="dot"></span>팽성C구역</button>
+          <button type="button" class="zone-quick-chip" data-zquick="D"><span class="dot"></span>팽성D구역</button>
+        </div>
+        <input class="input" id="mZone" list="zoneList" placeholder="예: 팽성B-1 (비우면 선택 구역)">
       </div>
       <div style="flex:1;">
         <label class="field-label">차량 (vehicle)</label>
@@ -569,11 +650,12 @@ body {
   <div class="db-panel">
     <div class="db-head">
       <div>
-        <h2>🗄️ DB 관리 · 거점지 DB (팽성B-1)</h2>
-        <div class="db-sub" id="dbSub">표에서 순번·거점명·주소·메모·수거상태를 바로 고치면 공용 DB에 자동 저장됩니다</div>
+        <h2>🗄️ DB 관리 · 거점지 DB (팽성 A·B·C·D구역)</h2>
+        <div class="db-sub" id="dbSub">표에서 순번·거점명·주소·메모·구역·수거상태를 바로 고치면 공용 DB에 자동 저장됩니다</div>
       </div>
       <button class="btn" id="dbCloseBtn">✕ 닫기</button>
     </div>
+    <div class="zone-tabs-bar" id="dbZoneTabs" style="padding:0;border:none;background:transparent;"></div>
     <div class="db-tools">
       <button class="btn primary" id="dbAddRowBtn">＋ 새 거점 행 추가</button>
       <button class="btn" id="dbSaveAllBtn">💾 지금 저장</button>
@@ -639,6 +721,40 @@ const STORE_KEY = "hs_paengseong_b1_bases_v1";
 const WORKER_NAME_KEY = "hs_worker_name";
 const WORKER_VEHICLE_KEY = "hs_worker_vehicle";
 
+// ===== 구역 대분류(A·B·C·D) 도우미 =====
+const PYEONGSEONG_CENTER = { lat: 36.9600, lon: 127.0580 };
+const ZONE_GROUP_META = {
+  A: { key: "A", label: "A구역", fullLabel: "팽성 A구역", prefix: "팽성A", color: "#2563eb", soft: "#dbeafe", ink: "#1d4ed8" },
+  B: { key: "B", label: "B구역", fullLabel: "팽성 B구역", prefix: "팽성B", color: "#16a34a", soft: "#dcfce7", ink: "#15803d" },
+  C: { key: "C", label: "C구역", fullLabel: "팽성 C구역", prefix: "팽성C", color: "#ea580c", soft: "#ffedd5", ink: "#c2410c" },
+  D: { key: "D", label: "D구역", fullLabel: "팽성 D구역", prefix: "팽성D", color: "#7c3aed", soft: "#ede9fe", ink: "#5b21b6" }
+};
+const ZONE_GROUP_ORDER = ["A", "B", "C", "D"];
+const ZONE_OTHER_META = { key: "", label: "기타 구역", fullLabel: "기타 구역", prefix: "", color: "#64748b", soft: "#f1f5f9", ink: "#475569" };
+
+// zone 문자열에서 대분류(A/B/C/D)를 판별. 예: 팽성A, 팽성A-1, A구역, 팽성 A구역 → A
+function zoneGroup(zone) {
+  const s = String(zone || "").replace(/\s+/g, "").toUpperCase();
+  if (!s) return "";
+  let m = s.match(/팽성([A-D])/);
+  if (m) return m[1];
+  m = s.match(/([A-D])구역/);
+  if (m) return m[1];
+  m = s.match(/^([A-D])(?:$|[-_.])/);
+  if (m) return m[1];
+  return "";
+}
+function zoneMeta(zoneOrGroup) {
+  const g = /^[A-D]$/.test(String(zoneOrGroup || "")) ? zoneOrGroup : zoneGroup(zoneOrGroup);
+  return g ? ZONE_GROUP_META[g] : ZONE_OTHER_META;
+}
+function zoneTagHtml(zone) {
+  const z = String(zone || "").trim();
+  if (!z) return "";
+  const m = zoneMeta(z);
+  return `<span class="zone-tag" style="background:${m.soft};color:${m.ink};">${esc(z)}</span>`;
+}
+
 function localDateStr(d = new Date()) {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
@@ -664,6 +780,8 @@ let bases = loadBases();
 let filterMode = "all";
 let sortMode = "num";
 let selectedId = null;
+let activeZoneGroup = "";   // "" = 전체, A/B/C/D = 해당 구역
+let modalZoneGroup = "";
 let showRoute = false;
 let addPinMode = false;
 let myPos = null;
@@ -731,10 +849,22 @@ async function syncToDb() {
   }
 }
 
+function tabBases() {
+  if (!activeZoneGroup) return bases;
+  return bases.filter(b => zoneGroup(b.zone) === activeZoneGroup);
+}
+function zoneTabLabel(group = activeZoneGroup) {
+  return group ? `${group}구역` : "전체";
+}
+function zonePrintLabel(group = activeZoneGroup) {
+  return group ? `팽성 ${group}구역` : "전체";
+}
 function updateSyncLabel() {
   const el = document.getElementById("topSub");
   if (el) {
-    el.textContent = `작업일 ${workDate} · 전체 ${bases.length}곳 · 완료 ${doneCountNow()}곳` + (dbReady ? " · 공용DB 실시간" : " · 오프라인 저장");
+    const tabList = tabBases();
+    const tabDone = tabList.filter(isDone).length;
+    el.textContent = `작업일 ${workDate} · ${zoneTabLabel()} ${tabList.length}곳 (전체 ${bases.length}곳) · 완료 ${tabDone}곳` + (dbReady ? " · 공용DB 실시간" : " · 오프라인 저장");
   }
 }
 
@@ -890,14 +1020,36 @@ function distM(lat1, lon1, lat2, lon2) {
   return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
-function fitAllBounds() {
-  if (!bases.length) return;
+function fitBoundsOf(list, fallbackToCenter = true) {
+  if (!list.length) {
+    if (fallbackToCenter) {
+      map.setCenter(new kakao.maps.LatLng(PYEONGSEONG_CENTER.lat, PYEONGSEONG_CENTER.lon));
+      map.setLevel(6);
+    }
+    return;
+  }
+  if (list.length === 1) {
+    map.setCenter(new kakao.maps.LatLng(list[0].lat, list[0].lon));
+    map.setLevel(5);
+    return;
+  }
   const bounds = new kakao.maps.LatLngBounds();
-  bases.forEach(b => bounds.extend(new kakao.maps.LatLng(b.lat, b.lon)));
+  list.forEach(b => bounds.extend(new kakao.maps.LatLng(b.lat, b.lon)));
   map.setBounds(bounds);
 }
 
+function fitAllBounds() {
+  fitBoundsOf(tabBases(), true);
+}
+
+function fitVisibleBounds() {
+  const vis = bases.filter(matchesZoneVehicle);
+  if (vis.length) fitBoundsOf(vis, false);
+  else fitBoundsOf(tabBases(), true);
+}
+
 function matchesZoneVehicle(b) {
+  if (activeZoneGroup && zoneGroup(b.zone) !== activeZoneGroup) return false;
   const zEl = document.getElementById("zoneFilter");
   const vEl = document.getElementById("vehicleFilter");
   const zf = zEl ? zEl.value : "";
@@ -912,20 +1064,50 @@ function populateFilterSelects() {
   const zSel = document.getElementById("zoneFilter");
   const vSel = document.getElementById("vehicleFilter");
   if (!zSel || !vSel) return;
-  const zones = [...new Set(bases.map(b => b.zone || "팽성B-1").filter(Boolean))];
-  const vehicles = [...new Set(bases.map(b => (b.vehicle || "").trim()).filter(Boolean))];
-  const sig = JSON.stringify([zones, vehicles]);
-  if (sig === filterSig) return;
-  filterSig = sig;
+  const tabList = tabBases();
+  const zoneCounts = new Map();
+  tabList.forEach(b => { const z = b.zone || "팽성B-1"; zoneCounts.set(z, (zoneCounts.get(z) || 0) + 1); });
+  const zones = [...zoneCounts.keys()].sort((a, b) => a.localeCompare(b, "ko"));
+  const vehicles = [...new Set(tabList.map(b => (b.vehicle || "").trim()).filter(Boolean))];
+  const sig = JSON.stringify([activeZoneGroup, tabList.length, zones.map(z => [z, zoneCounts.get(z)]), vehicles]);
   const zCur = zSel.value, vCur = vSel.value;
-  zSel.innerHTML = `<option value="">구역: 전체 (${bases.length})</option>` + zones.map(z => `<option value="${esc(z)}">${esc(z)}</option>`).join("");
-  vSel.innerHTML = `<option value="">차량: 전체</option>` + vehicles.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
-  if (zones.includes(zCur)) zSel.value = zCur;
-  if (vehicles.includes(vCur)) vSel.value = vCur;
+  if (sig !== filterSig) {
+    filterSig = sig;
+    zSel.innerHTML = `<option value="">세부 구역: 전체 (${tabList.length})</option>` + zones.map(z => `<option value="${esc(z)}">${esc(z)} (${zoneCounts.get(z)})</option>`).join("");
+    vSel.innerHTML = `<option value="">차량: 전체</option>` + vehicles.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+  }
+  zSel.value = zones.includes(zCur) ? zCur : "";
+  vSel.value = vehicles.includes(vCur) ? vCur : "";
+  const allZones = [...new Set([...ZONE_GROUP_ORDER.map(g => ZONE_GROUP_META[g].prefix), ...bases.map(b => b.zone || "팽성B-1").filter(Boolean)])].sort((a, b) => a.localeCompare(b, "ko"));
+  const allVehicles = [...new Set(bases.map(b => (b.vehicle || "").trim()).filter(Boolean))];
   const zl = document.getElementById("zoneList");
   const vl = document.getElementById("vehicleList");
-  if (zl) zl.innerHTML = zones.map(z => `<option value="${esc(z)}">`).join("");
-  if (vl) vl.innerHTML = vehicles.map(v => `<option value="${esc(v)}">`).join("");
+  if (zl) zl.innerHTML = allZones.map(z => `<option value="${esc(z)}">`).join("");
+  if (vl) vl.innerHTML = allVehicles.map(v => `<option value="${esc(v)}">`).join("");
+}
+
+function renderZoneTabs() {
+  const counts = { all: bases.length, A: 0, B: 0, C: 0, D: 0 };
+  bases.forEach(b => { const g = zoneGroup(b.zone); if (g && counts[g] != null) counts[g]++; });
+  const mk = (key, label) => {
+    const active = (activeZoneGroup || "all") === key;
+    return `<button type="button" class="zone-tab${active ? " active" : ""}" data-zone="${key}" role="tab" aria-selected="${active}"><span class="dot"></span>${label}<span class="cnt">(${counts[key]})</span></button>`;
+  };
+  const html = mk("all", "전체") + ZONE_GROUP_ORDER.map(g => mk(g, `${g}구역`)).join("");
+  ["zoneTabs", "dbZoneTabs"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  });
+}
+
+function setActiveZoneGroup(group) {
+  activeZoneGroup = group || "";
+  const zSel = document.getElementById("zoneFilter");
+  if (zSel) zSel.value = "";
+  filterSig = "";
+  renderAll();
+  if (isDbModalOpen()) renderDbTable();
+  fitAllBounds();
 }
 
 function renderMap() {
@@ -939,9 +1121,11 @@ function renderMap() {
     path.push(pos);
     const el = document.createElement("div");
     const dn = isDone(b);
+    const zm = zoneMeta(b.zone);
     el.className = "pin-badge" + (dn ? " done" : "") + (b.id === selectedId ? " selected" : "");
-    el.textContent = b.num;
-    el.title = b.name;
+    el.style.background = zm.color;
+    el.innerHTML = `<span>${b.num}</span>` + (dn ? `<span class="pin-check">✓</span>` : "");
+    el.title = `${b.name} · ${b.zone || ""}`;
     el.onclick = () => selectBase(b.id, true);
     const ov = new kakao.maps.CustomOverlay({
       position: pos,
@@ -957,7 +1141,7 @@ function renderMap() {
     polyline = new kakao.maps.Polyline({
       path,
       strokeWeight: 3,
-      strokeColor: "#2563eb",
+      strokeColor: (activeZoneGroup && ZONE_GROUP_META[activeZoneGroup]) ? ZONE_GROUP_META[activeZoneGroup].color : "#2563eb",
       strokeOpacity: 0.7,
       strokeStyle: "solid"
     });
@@ -987,16 +1171,33 @@ function getVisibleBases() {
 
 function renderList() {
   const listEl = document.getElementById("baseList");
-  const doneCount = doneCountNow();
+  const tabList = tabBases();
+  const tabDone = tabList.filter(isDone).length;
+  const pct = tabList.length ? Math.round(tabDone / tabList.length * 100) : 0;
   const visible = getVisibleBases();
   const fc = document.getElementById("filterCount");
-  if (fc) fc.textContent = visible.length === bases.length ? "" : `표시 ${visible.length}곳`;
-  document.getElementById("statsText").textContent = `작업일 ${workDate} · 전체 ${bases.length}곳 · 완료 ${doneCount}곳 · 미수거 ${bases.length - doneCount}곳`;
+  if (fc) fc.textContent = visible.length === tabList.length ? "" : `표시 ${visible.length}곳 / ${zoneTabLabel()} ${tabList.length}곳`;
+  document.getElementById("statsText").textContent = `작업일 ${workDate} · ${zoneTabLabel()} ${tabList.length}곳 · 완료 ${tabDone}곳 (${pct}%) · 미수거 ${tabList.length - tabDone}곳`;
 
   listEl.innerHTML = "";
+  if (tabList.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty-zone-list";
+    empty.innerHTML = `
+      <div class="empty-title">아직 등록된 거점이 없어요</div>
+      <div class="empty-sub">${zoneTabLabel()}에 등록된 거점이 없습니다. '+ 거점 추가'로 바로 추가하세요</div>
+      <button type="button" class="btn primary" onclick="startZoneAdd()">+ 거점 추가</button>`;
+    listEl.appendChild(empty);
+    return;
+  }
+  if (visible.length === 0) {
+    listEl.innerHTML = `<div class="empty-note-list">조건에 맞는 거점이 없어요. 검색어나 세부 구역·차량 필터를 확인해 주세요.</div>`;
+    return;
+  }
   visible.forEach(b => {
     const row = document.createElement("div");
     const dn = isDone(b);
+    const zm = zoneMeta(b.zone);
     row.className = "base-item" + (b.id === selectedId ? " selected" : "");
     row.id = "base-" + b.id;
     const dStr = myPos ? ` · ${distM(myPos.lat, myPos.lon, b.lat, b.lon)}m` : "";
@@ -1004,9 +1205,9 @@ function renderList() {
     const meta = doneMetaText(b);
     row.innerHTML = `
       <div class="base-left" onclick="selectBase('${b.id}', false)">
-        <div class="num-pill ${dn ? 'done' : ''}">${b.num}</div>
+        <div class="num-pill ${dn ? 'done' : ''}"${dn ? "" : ` style="background:${zm.soft};color:${zm.ink};"`}>${b.num}</div>
         <div style="min-width:0;">
-          <div class="base-title">${esc(b.name)}${b.zone ? `<span class="zone-tag">${esc(b.zone)}</span>` : ""}${b.vehicle ? `<span class="zone-tag" style="background:#dbeafe;color:#1d4ed8;">🚚 ${esc(b.vehicle)}</span>` : ""}</div>
+          <div class="base-title">${esc(b.name)}${zoneTagHtml(b.zone)}${b.vehicle ? `<span class="zone-tag" style="background:#dbeafe;color:#1d4ed8;">🚚 ${esc(b.vehicle)}</span>` : ""}</div>
           <div class="base-addr">${esc(b.addr || `${b.lat}, ${b.lon}`)}${dStr}</div>
           ${b.memo ? `<div class="base-memo">${esc(b.memo)}</div>` : ""}
           ${meta ? `<div class="done-meta">${esc(meta)}</div>` : ""}
@@ -1027,13 +1228,15 @@ function renderPrintTable() {
   const tbody = document.getElementById("printTableBody");
   const now = new Date();
   const stamp = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
-  const doneCount = doneCountNow();
-  const zones = [...new Set(bases.map(b => b.zone || "팽성B-1"))];
+  const list = bases.filter(matchesZoneVehicle);
+  const doneCount = list.filter(isDone).length;
+  const zSel = document.getElementById("zoneFilter");
+  const detail = (activeZoneGroup && zSel && zSel.value) ? ` · ${zSel.value}` : "";
   const h1 = document.querySelector("#printHeader h1");
-  if (h1) h1.textContent = `평택해성환경 · 거점지 수거 현황 (${zones.join(", ")})`;
-  document.getElementById("printMeta").textContent = `작업일 ${workDate} · 총 ${bases.length}곳 (완료 ${doneCount} / 미수거 ${bases.length - doneCount}) · 출력: ${stamp}`;
+  if (h1) h1.textContent = `평택해성환경 · 거점지 수거 현황 (${zonePrintLabel()}${detail})`;
+  document.getElementById("printMeta").textContent = `작업일 ${workDate} · ${zoneTabLabel()} 총 ${list.length}곳 (완료 ${doneCount} / 미수거 ${list.length - doneCount}) · 출력: ${stamp}`;
 
-  tbody.innerHTML = bases.map(b => `
+  tbody.innerHTML = list.map(b => `
     <tr>
       <td style="text-align:center;font-weight:700;">${b.num}</td>
       <td style="font-weight:700;">${esc(b.name)}</td>
@@ -1050,9 +1253,22 @@ function esc(s) {
   return String(s || "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 }
 
+function renderEmptyState() {
+  const ov = document.getElementById("zoneEmptyOverlay");
+  if (!ov) return;
+  const empty = tabBases().length === 0;
+  ov.style.display = (empty && !addPinMode) ? "flex" : "none";
+  if (empty) {
+    const sub = document.getElementById("zoneEmptySub");
+    if (sub) sub.textContent = `${zoneTabLabel()}에 등록된 거점이 없습니다. '+ 거점 추가'로 바로 추가하세요`;
+  }
+}
+
 function renderAll() {
+  renderZoneTabs();
   populateFilterSelects();
   renderMap();
+  renderEmptyState();
   renderList();
   renderPrintTable();
   updateSyncLabel();
@@ -1107,6 +1323,32 @@ window.moveBase = function(id, dir) {
   renderAll();
 };
 
+function defaultNewZone() {
+  if (activeZoneGroup) return ZONE_GROUP_META[activeZoneGroup].prefix;
+  const zSel = document.getElementById("zoneFilter");
+  return (zSel && zSel.value) || "팽성B-1";
+}
+function renderModalZoneChips() {
+  const inp = document.getElementById("mZone");
+  const g = (inp && zoneGroup(inp.value)) || modalZoneGroup;
+  document.querySelectorAll("#mZoneQuick [data-zquick]").forEach(ch => ch.classList.toggle("active", ch.dataset.zquick === g));
+}
+document.getElementById("mZoneQuick").addEventListener("click", (e) => {
+  const chip = e.target.closest("[data-zquick]");
+  if (!chip) return;
+  const g = chip.dataset.zquick;
+  modalZoneGroup = g;
+  const inp = document.getElementById("mZone");
+  const curG = zoneGroup(inp.value);
+  if (!inp.value.trim() || curG !== g) inp.value = ZONE_GROUP_META[g].prefix;
+  renderModalZoneChips();
+});
+document.getElementById("mZone").addEventListener("input", () => {
+  const g = zoneGroup(document.getElementById("mZone").value);
+  if (g) modalZoneGroup = g;
+  renderModalZoneChips();
+});
+
 function openModal(mode, data) {
   editingId = mode === "edit" ? data.id : null;
   document.getElementById("modalTitle").textContent = mode === "edit" ? `거점 수정 (#${data.num})` : "새 거점 추가";
@@ -1114,8 +1356,11 @@ function openModal(mode, data) {
   document.getElementById("mName").value = data.name || "";
   document.getElementById("mAddr").value = data.addr || "";
   document.getElementById("mMemo").value = data.memo || "";
-  const zSel = document.getElementById("zoneFilter");
-  document.getElementById("mZone").value = data.zone || (zSel && zSel.value) || "팽성B-1";
+  const zoneDefault = mode === "add" ? defaultNewZone() : "팽성B-1";
+  const zoneVal = String(data.zone || zoneDefault).trim() || zoneDefault;
+  document.getElementById("mZone").value = zoneVal;
+  modalZoneGroup = zoneGroup(zoneVal) || activeZoneGroup || "";
+  renderModalZoneChips();
   document.getElementById("mVehicle").value = data.vehicle || (mode === "add" ? getWorkerVehicle() : "");
   document.getElementById("mLat").value = data.lat;
   document.getElementById("mLon").value = data.lon;
@@ -1142,7 +1387,8 @@ document.getElementById("mSaveBtn").onclick = () => {
   if (!name) { alert("거점명을 입력해 주세요."); return; }
   const addr = document.getElementById("mAddr").value.trim();
   const memo = document.getElementById("mMemo").value.trim();
-  const zone = document.getElementById("mZone").value.trim() || "팽성B-1";
+  const zoneTyped = document.getElementById("mZone").value.trim();
+  const zone = zoneTyped || (modalZoneGroup ? ZONE_GROUP_META[modalZoneGroup].prefix : "팽성B-1");
   const vehicle = document.getElementById("mVehicle").value.trim();
   const lat = parseFloat(document.getElementById("mLat").value);
   const lon = parseFloat(document.getElementById("mLon").value);
@@ -1243,11 +1489,19 @@ function setAddBanner(on, text) {
   document.getElementById("addBanner").style.display = on ? "flex" : "none";
   if (text) document.getElementById("addBannerText").textContent = text;
   document.getElementById("addBtn").textContent = on ? "지도에서 위치 탭" : "+ 거점 추가";
+  renderEmptyState();
 }
+
+window.startZoneAdd = function() {
+  repickTargetId = null;
+  setAddBanner(true, `지도를 탭해서 ${zoneTabLabel()} 새 거점 위치를 찍으세요`);
+  try { document.getElementById("mapBox").scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
+};
+document.getElementById("zoneEmptyAddBtn").onclick = () => window.startZoneAdd();
 
 document.getElementById("addBtn").onclick = () => {
   repickTargetId = null;
-  setAddBanner(!addPinMode, "지도를 탭해서 새 거점 위치를 찍으세요");
+  setAddBanner(!addPinMode, `지도를 탭해서 ${zoneTabLabel()} 새 거점 위치를 찍으세요`);
 };
 
 document.getElementById("cancelAddBtn").onclick = () => {
@@ -1383,6 +1637,14 @@ document.getElementById("nextDateBtn").onclick = () => shiftWorkDate(1);
 document.getElementById("todayDateBtn").onclick = () => setWorkDate(localDateStr());
 document.getElementById("zoneFilter").onchange = renderAll;
 document.getElementById("vehicleFilter").onchange = renderAll;
+["zoneTabs", "dbZoneTabs"].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener("click", (e) => {
+    const btn = e.target.closest(".zone-tab");
+    if (!btn) return;
+    setActiveZoneGroup(btn.dataset.zone === "all" ? "" : btn.dataset.zone);
+  });
+});
 
 function updateWorkerUI() {
   const btn = document.getElementById("workerBtn");
@@ -1455,7 +1717,7 @@ function restoreMapAfterPrint() {
   mapBox.style.height = "";
   setTimeout(() => {
     map.relayout();
-    fitAllBounds();
+    fitVisibleBounds();
   }, 150);
 }
 window.addEventListener("afterprint", restoreMapAfterPrint);
@@ -1466,7 +1728,7 @@ document.getElementById("printBtn").onclick = () => {
   mapBox.style.width = "1080px";
   mapBox.style.height = "700px";
   map.relayout();
-  fitAllBounds();
+  fitVisibleBounds();
   setTimeout(() => {
     window.print();
   }, 500);
@@ -1548,33 +1810,43 @@ function renderDbTable() {
     return;
   }
 
-  const doneCount = doneCountNow();
-  document.getElementById("dbSub").textContent = `작업일 ${workDate} · 전체 ${bases.length}곳 · 완료 ${doneCount}곳 · 표에서 순번·거점명·주소·메모·구역·차량·수거상태를 고치면 공용 DB에 자동 저장됩니다`;
+  const listBases = tabBases();
+  const doneCount = listBases.filter(isDone).length;
+  document.getElementById("dbSub").textContent = `${zoneTabLabel()} 거점 ${listBases.length}곳 (전체 ${bases.length}곳) · 완료 ${doneCount}곳 · 표에서 순번·거점명·주소·메모·구역·차량·수거상태를 고치면 공용 DB에 자동 저장됩니다`;
   thead.innerHTML = `<tr>
     <th style="width:56px;">순번</th>
     <th style="width:160px;">거점명</th>
     <th>주소</th>
     <th style="width:150px;">메모</th>
-    <th style="width:96px;">구역</th>
+    <th style="width:136px;">구역</th>
     <th style="width:90px;">차량</th>
     <th style="width:104px;">수거상태</th>
     <th style="width:118px;">완료자·시간</th>
     <th style="width:136px;">좌표(위도, 경도)</th>
     <th style="width:62px;">관리</th>
   </tr>`;
-  if (!bases.length) {
-    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:24px;">거점이 없습니다. '＋ 새 거점 행 추가'를 눌러 보세요.</td></tr>`;
+  if (!listBases.length) {
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:24px;">${zoneTabLabel()}에 표시할 거점이 없습니다. 위 구역 탭에서 다른 구역을 고르거나 '＋ 새 거점 행 추가'를 눌러 보세요.</td></tr>`;
     return;
   }
-  tbody.innerHTML = bases.map((b, idx) => {
+  tbody.innerHTML = listBases.map((b) => {
     const dn = isDone(b);
+    const zg = zoneGroup(b.zone);
     return `
     <tr data-bid="${esc(String(b.id))}">
-      <td><input class="db-input num" type="number" min="1" max="${bases.length}" step="1" data-bfield="num" value="${idx + 1}"></td>
+      <td><input class="db-input num" type="number" min="1" max="${bases.length}" step="1" data-bfield="num" value="${b.num || (bases.indexOf(b) + 1)}"></td>
       <td><input class="db-input" data-bfield="name" value="${esc(b.name)}"></td>
       <td><input class="db-input" data-bfield="addr" value="${esc(b.addr || "")}" placeholder="주소"></td>
       <td><input class="db-input" data-bfield="memo" value="${esc(b.memo || "")}" placeholder="메모"></td>
-      <td><input class="db-input" data-bfield="zone" value="${esc(b.zone || "팽성B-1")}" list="zoneList" placeholder="구역"></td>
+      <td>
+        <div class="db-zone-cell">
+          <select class="db-select" data-zgroup="1" title="대분류 구역 빠른 변경">
+            <option value=""${zg ? "" : " selected"}>기타/직접</option>
+            ${ZONE_GROUP_ORDER.map(g => `<option value="${g}"${zg === g ? " selected" : ""}>${g}구역</option>`).join("")}
+          </select>
+          <input class="db-input" data-bfield="zone" value="${esc(b.zone || "팽성B-1")}" list="zoneList" placeholder="세부 구역">
+        </div>
+      </td>
       <td><input class="db-input" data-bfield="vehicle" value="${esc(b.vehicle || "")}" list="vehicleList" placeholder="차량"></td>
       <td>
         <select class="db-select" data-bfield="done">
@@ -1618,7 +1890,7 @@ document.getElementById("dbAddRowBtn").onclick = () => {
   const lon = Number(center.getLng().toFixed(7));
   const id = "custom-" + Date.now();
   const zSel = document.getElementById("zoneFilter");
-  const newItem = { id, num: bases.length + 1, name: "새 거점", addr: "", memo: "", zone: (zSel && zSel.value) || "팽성B-1", vehicle: getWorkerVehicle(), lat, lon, done: false };
+  const newItem = { id, num: bases.length + 1, name: "새 거점", addr: "", memo: "", zone: defaultNewZone(), vehicle: getWorkerVehicle(), lat, lon, done: false };
   bases.push(newItem);
   scheduleSave();
   renderAll();
@@ -1644,6 +1916,18 @@ document.getElementById("dbSaveAllBtn").onclick = () => {
 };
 
 document.getElementById("dbTableBody").addEventListener("change", (e) => {
+  const zgSel = e.target.closest("[data-zgroup]");
+  if (zgSel) {
+    const tr = zgSel.closest("tr[data-bid]");
+    const b = tr ? bases.find(x => String(x.id) === tr.dataset.bid) : null;
+    if (!b || !zgSel.value) return;
+    b.zone = ZONE_GROUP_META[zgSel.value].prefix;
+    renderAll();
+    scheduleSave();
+    renderDbTable();
+    dbSetStatus("구역 변경 ✓ " + stampNow());
+    return;
+  }
   const tr = e.target.closest("tr[data-bid]");
   if (!tr) return;
   const id = tr.dataset.bid;
@@ -1673,7 +1957,15 @@ document.getElementById("dbTableBody").addEventListener("change", (e) => {
     renderDbTable();
     return;
   }
-  b[field] = field === "zone" ? (e.target.value.trim() || "팽성B-1") : e.target.value;
+  if (field === "zone") {
+    b.zone = e.target.value.trim() || "팽성B-1";
+    renderAll();
+    scheduleSave();
+    renderDbTable();
+    dbSetStatus("구역 변경 ✓ " + stampNow());
+    return;
+  }
+  b[field] = e.target.value;
   renderAll();
   scheduleSave();
 });
